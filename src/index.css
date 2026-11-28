@@ -2040,8 +2040,8 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display
 /* ================================================== the moving wallpaper */
 /*
  * Behind the opening screen, the PIN screen, PIN setup and the organisation
- * gate: the AfterBI blue, slowly drifting through purple, a touch of pink and
- * teal, and deep night blue, with the owner's petals turning on top.
+ * gate: the AfterBI blue, slowly drifting into deep night blue and back (no
+ * purple, pink or teal), with the owner's petals turning on top.
  * Only opacity and transform move, so a phone keeps it smooth.
  * The same rules are copied inline in index.html for the first paint.
  */
@@ -2051,9 +2051,9 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display
 }
 .ab-wall-l { position: absolute; inset: -25%; pointer-events: none; z-index: -1; will-change: opacity, transform; }
 .ab-wall-a { background: radial-gradient(45% 40% at 30% 30%, #2f6bff 0%, transparent 70%), radial-gradient(50% 45% at 75% 70%, #0b2bd1 0%, transparent 70%); animation: ab-wall-drift 26s ease-in-out infinite alternate; }
-.ab-wall-b { background: radial-gradient(50% 45% at 72% 28%, #7c3aed 0%, transparent 72%), radial-gradient(45% 40% at 22% 78%, #5b21b6 0%, transparent 72%); opacity: 0; animation: ab-wall-fade 18s ease-in-out infinite, ab-wall-drift 30s ease-in-out infinite alternate-reverse; }
+.ab-wall-b { background: radial-gradient(50% 45% at 72% 28%, #0b2bd1 0%, transparent 72%), radial-gradient(45% 40% at 22% 78%, #0a1f8f 0%, transparent 72%); opacity: 0; animation: ab-wall-fade 18s ease-in-out infinite, ab-wall-drift 30s ease-in-out infinite alternate-reverse; }
 .ab-wall-c { background: linear-gradient(165deg, #0c1550 0%, #050a26 100%); opacity: 0; animation: ab-wall-dark 24s ease-in-out infinite; }
-.ab-wall-d { background: radial-gradient(30% 28% at 85% 85%, rgba(236, 72, 153, 0.7) 0%, transparent 70%), radial-gradient(28% 26% at 12% 15%, rgba(14, 165, 233, 0.7) 0%, transparent 70%); opacity: 0; animation: ab-wall-fade 14s ease-in-out 5s infinite; }
+.ab-wall-d { background: radial-gradient(30% 28% at 85% 85%, rgba(8, 20, 110, 0.7) 0%, transparent 70%), radial-gradient(28% 26% at 12% 15%, rgba(8, 20, 110, 0.7) 0%, transparent 70%); opacity: 0; animation: ab-wall-fade 14s ease-in-out 5s infinite; }
 @keyframes ab-wall-drift { from { transform: translate3d(-4%, -3%, 0) rotate(0deg); } to { transform: translate3d(4%, 3%, 0) rotate(8deg); } }
 @keyframes ab-wall-fade { 0%, 100% { opacity: 0; } 50% { opacity: 0.9; } }
 @keyframes ab-wall-dark { 0%, 30%, 100% { opacity: 0; } 60%, 72% { opacity: 0.78; } }
@@ -2065,7 +2065,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display
 .ab-bloom path:nth-child(2) { animation-delay: -1.8s; }
 .ab-bloom path:nth-child(3) { animation-delay: -3.6s; }
 .ab-bloom path:nth-child(4) { animation-delay: -5.4s; }
-@keyframes ab-bloom-hue { 0%, 100% { fill: #1d4ef5; } 33% { fill: #7c3aed; } 66% { fill: #ec4899; } }
+@keyframes ab-bloom-hue { 0%, 100% { fill: #1d4ef5; } 33% { fill: #0b2bd1; } 66% { fill: #3b6cff; } }
 @media (prefers-reduced-motion: reduce) { .ab-bloom, .ab-bloom path { animation-duration: 0s; animation-iteration-count: 1; } }
 
 /* The floating bottom bar: frosted, so the page shows through it. */
