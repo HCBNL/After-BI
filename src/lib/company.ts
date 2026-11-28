@@ -27,9 +27,3 @@ export const COMPANY = {
   /** One line for document footers. */
   footer: 'AfterBI is a product of CONTORIC LTD',
 };
-
-/** Public files, as absolute addresses so they also resolve inside print windows. */
-export function brandAsset(path: 'mark' | 'signature'): string {
-  const origin = typeof window !== 'undefined' ? window.location.origin : SITE_URL;
-  return `${origin}/brand/${path === 'mark' ? 'afterbi-mark.png' : 'signature.png'}`;
-}

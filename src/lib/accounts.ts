@@ -135,7 +135,7 @@ export interface NewAccount {
   /** Sales reps: the distributor accounts they manage. */
   distributorIds?: string[];
   warehouseIds?: string[];
-  /** AfterBI staff (`agent`) only: job title and base, for the ID card. */
+  /** Job title and base, printed on the ID and business card. Set by the super admin. */
   position?: string;
   location?: string;
 }

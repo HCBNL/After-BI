@@ -2442,8 +2442,6 @@ export async function listCounts(warehouseIds?: string[] | null, max = 100): Pro
   return warehouseIds ? rows.filter((c) => warehouseIds.includes(c.warehouseId)) : rows;
 }
 
-export const getCount = (id: string) => one<StockCount>('stockCounts', id);
-
 /** Live: the count itself, as other counters and the closing manager change it. */
 export function watchCount(id: string, onChange: (count: StockCount | null) => void, onError?: (err: Error) => void): () => void {
   return onSnapshot(
@@ -2465,11 +2463,6 @@ export function watchCountEntries(countId: string, onChange: (entries: CountEntr
     (snap) => onChange(snap.docs.map((d) => shape<CountEntry>(d.id, d.data()))),
     (err) => onError?.(err),
   );
-}
-
-export async function listCountEntries(countId: string): Promise<CountEntry[]> {
-  const snap = await getDocs(query(collection(db, `${orgPath('stockCounts')}/${countId}/entries`), orderBy('createdAt', 'asc')));
-  return snap.docs.map((d) => shape<CountEntry>(d.id, d.data()));
 }
 
 /**

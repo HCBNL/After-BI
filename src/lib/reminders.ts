@@ -129,15 +129,6 @@ export interface ReminderInput {
 }
 
 /**
- * Everything the records say needs somebody, plus their own tasks. A task
- * kept from a reminder follows that reminder: it shows today's figures, not
- * the ones from the day it was kept, and the two are one line, not two.
- */
-export function buildReminders(input: ReminderInput): Reminder[] {
-  return withTasks(baseReminders(input), input);
-}
-
-/**
  * Which kinds of reminder were worked out for this role, by the id prefix
  * they carry (`credit` for `credit:abc`). A task kept from one of these whose
  * reminder is no longer there has been dealt with; a task kept from a kind not

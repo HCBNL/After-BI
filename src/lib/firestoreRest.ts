@@ -73,3 +73,46 @@ export async function restGet(path: string): Promise<Record<string, unknown> | n
   return decodeFields(body.fields);
 }
 
+
+/**
+ * A simple public query: every document in `collection` whose `field` equals
+ * `value` (a string), newest first by `orderBy` when given. Empty on refusal.
+ */
+export async function restQuery(collection: string, field: string, value: string): Promise<Record<string, unknown>[]> {
+  if (!BASE) return [];
+  const response = await call(`${BASE}:runQuery${KEY ? `?key=${KEY}` : ''}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: collection }],
+        where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: { stringValue: value } } },
+        limit: 200,
+      },
+    }),
+  });
+  if (response.status === 403 || response.status === 404) return [];
+  if (!response.ok) throw new Error(`Firestore answered ${response.status}`);
+  const rows = (await response.json()) as { document?: { name: string; fields?: Record<string, RestValue> } }[];
+  return rows
+    .filter((r) => r.document)
+    .map((r) => ({ id: r.document!.name.split('/').pop(), ...decodeFields(r.document!.fields) }));
+}
+
+/**
+ * The one public write: a new document in `collection`, from plain strings
+ * plus the moment it was made. Whatever `firestore.rules` allows for an
+ * unsigned visitor is all this can do. Throws when refused or offline, so the
+ * form can say so instead of pretending it was sent.
+ */
+export async function restCreate(collection: string, data: Record<string, string>): Promise<void> {
+  if (!BASE) throw new Error('Not set up');
+  const fields: Record<string, RestValue> = { createdAt: { timestampValue: new Date().toISOString() } };
+  for (const [key, value] of Object.entries(data)) fields[key] = { stringValue: value };
+  const response = await call(`${BASE}/${collection}${KEY ? `?key=${KEY}` : ''}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields }),
+  }, 10000);
+  if (!response.ok) throw new Error(`Firestore answered ${response.status}`);
+}

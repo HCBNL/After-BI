@@ -81,18 +81,6 @@ export function writeLocal(uid: string, patch: LocalLock, announce = true): Loca
   return next;
 }
 
-/** Every person's lock state on this device. Called on sign out. */
-export function clearLocalLocks(): void {
-  try {
-    for (let i = localStorage.length - 1; i >= 0; i -= 1) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(PREFIX)) localStorage.removeItem(key);
-    }
-  } catch {
-    /* nothing to clear */
-  }
-}
-
 export function onLockChange(fn: () => void): () => void {
   const local = () => fn();
   const other = (e: StorageEvent) => {
