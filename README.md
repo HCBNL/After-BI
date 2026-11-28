@@ -1,15 +1,14 @@
 # GetSchool Entrepreneurship Academy
 
-Experience is the education. Learners walk a living 2.5D town and run a shop in real time: walk or take a keke to the market, haggle with traders, carry goods back (or hire a truck pusher), order deliveries from the distributor or factory, hire a nwa boi to mind the shop and call customers, run sampling, borrow from the bank and set prices while customers walk from their homes to the shop they prefer. They earn a certificate based on five competence scores.
+Experience is the education. Learners run a farm that lives on real time: rent land, plant maize, care for it through the rains and the dry season, harvest and sell. They earn a certificate based on five competence scores.
 
 ## What is inside
 
 * Public page (`/`), Sign in, Create account
-* App (`/app`): Home, Entrepreneur journey (4 levels, 3 premium challenges), Leaderboard, Certificates, Premium
-* Game (`/app/play/...`): split screen. Toolkit on the left (Map and here, Shop and prices, Nwa boi and sampling, Money, Day reports, Coach, How to play, Leave game), the living town in the middle, and on the right what you can do where you stand (buy at a supplier, borrow at the bank, ride a keke, see a rival's prices). A day lasts about 3 minutes (speed 1x, 2x, 4x or pause). The only pop up is the "Leave the game?" confirmation.
+* App (`/app`): Home, Farmer road (`/app/farm`), Leaderboard, Certificates, Premium
+* Game (`/app/farm/play`): full screen farm with a dock of tools at the bottom; the chosen tool's panel rises above it. The only pop up is the "Leave the game?" confirmation.
 * Public certificate check: `/verify/<code>` (print or save as PDF)
 * English and French (globe icon)
-* Town map and paths: `src/world/map.js`; live simulation: `src/world/sim.js`; drawing: `src/world/render.js`; levels and costs: `src/world/levels.js`; products and suppliers: `src/game/data.js`
 * Server: `api/academy.js`, a Vercel function that deploys with the site
 
 ## Farmer journey (`/app/farm`)

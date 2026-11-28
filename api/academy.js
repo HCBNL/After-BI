@@ -6,8 +6,6 @@
  * need deploying:
  *
  *   profile      read (and create on first visit) the learner's profile
- *   start        check the level is open to this learner, hand out the seed
- *   submit       replay every move from that seed and score the game here
  *   certs        the learner's certificates
  *   leaderboard  best scores for a level (public)
  *   cert         one certificate by code (public, for /verify)
@@ -23,17 +21,13 @@
 import { cert as credential, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { replayWorld, finalScore } from '../src/world/sim.js';
-import { WORLD_LEVELS as LEVELS, WORLD_CHALLENGES as CHALLENGES } from '../src/world/levels.js';
 import { replaySeason, finalScore as farmScore, nextProfile } from '../src/farm/sim.js';
-import { START_WALLET, RESCUE_WALLET, DAY_PACE, stageFor } from '../src/farm/data.js';
+import { RESCUE_WALLET, DAY_PACE, stageFor, freshFarm, upgradeFarm } from '../src/farm/data.js';
 
 const USERS = 'academy_users';
 const SCORES = 'academy_scores';
 const CERTS = 'academy_certificates';
 const RUNS = 'academy_runs';
-const MAX_ACTIONS = 8000;
-const ACTION_TYPES = new Set(['start', 'move', 'keke', 'offer', 'buy', 'pusher', 'price', 'boy', 'sample', 'borrow', 'repay']);
 
 class ApiError extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
@@ -77,38 +71,7 @@ async function userFrom(req) {
   }
 }
 
-function parseKey(key) {
-  key = String(key || '');
-  if (/^[1-4]$/.test(key)) {
-    const lv = LEVELS[Number(key) - 1];
-    return { key, levelId: lv.id, challenge: null, premium: lv.premium, certifiable: true };
-  }
-  const ch = CHALLENGES.find((c) => c.id === key);
-  if (!ch) return null;
-  return { key, levelId: ch.base, challenge: ch.id, premium: true, certifiable: false };
-}
-
-function cleanLog(log) {
-  const bad = () => new ApiError(400, 'invalid', 'Invalid game record.');
-  if (!Array.isArray(log) || log.length > MAX_ACTIONS) throw bad();
-  return log.map((x) => {
-    if (!x || !ACTION_TYPES.has(x.t) || !Array.isArray(x.a) || x.a.length > 6) throw bad();
-    x.a.forEach((v) => {
-      const ok = typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length < 40);
-      if (!ok) throw bad();
-    });
-    if (!Number.isInteger(x.d) || !Number.isInteger(x.k) || x.d < 1 || x.d > 30 || x.k < 0 || x.k > 720) throw bad();
-    return { d: x.d, k: x.k, t: x.t, a: x.a };
-  });
-}
-
 const pad = (n) => String(n).padStart(3, '0');
-function certCode(levelId) {
-  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let s = '';
-  for (let i = 0; i < 6; i++) s += abc[Math.floor(Math.random() * abc.length)];
-  return `GS-ENT-${levelId}-${s}`;
-}
 const publicProfile = (uid, d) => ({ uid, name: d.name, email: d.email, premium: !!d.premium, progress: d.progress || {} });
 
 // ---------- actions ----------
@@ -129,72 +92,9 @@ async function profile(db, me, body) {
   return publicProfile(me.uid, d);
 }
 
-async function start(db, me, body) {
-  const k = parseKey(body.key);
-  if (!k) throw new ApiError(400, 'invalid', 'Unknown level.');
-  const snap = await db.doc(`${USERS}/${me.uid}`).get();
-  const u = snap.exists ? snap.data() : await profile(db, me, {});
-  const prog = u.progress || {};
-  if (!k.challenge && k.levelId > 1 && !prog[String(k.levelId - 1)]?.passed) throw new ApiError(403, 'locked', 'Pass the level before first.');
-  if (k.premium && !u.premium) throw new ApiError(403, 'premium', 'This needs Premium.');
-  const seed = Math.floor(Math.random() * 1e9);
-  const ref = await db.collection(RUNS).add({ uid: me.uid, key: k.key, seed, status: 'open', createdAt: FieldValue.serverTimestamp() });
-  return { runId: ref.id, seed };
-}
-
-async function submit(db, me, body) {
-  const runId = String(body.runId || '');
-  if (!/^[A-Za-z0-9_-]{1,60}$/.test(runId)) throw new ApiError(400, 'invalid', 'Missing game.');
-  const log = cleanLog(body.log);
-  const runRef = db.doc(`${RUNS}/${runId}`);
-  const userRef = db.doc(`${USERS}/${me.uid}`);
-
-  return db.runTransaction(async (tx) => {
-    const runSnap = await tx.get(runRef);
-    if (!runSnap.exists) throw new ApiError(404, 'notfound', 'Game not found.');
-    const run = runSnap.data();
-    if (run.uid !== me.uid) throw new ApiError(403, 'denied', 'Not your game.');
-    if (run.status !== 'open') throw new ApiError(409, 'already', 'This game was already scored.');
-
-    const k = parseKey(run.key);
-    const state = replayWorld(k.levelId, k.challenge, run.seed, log);
-    if (state.status === 'playing') throw new ApiError(400, 'unfinished', 'The game is not finished.');
-    const score = finalScore(state);
-
-    const userSnap = await tx.get(userRef);
-    const u = userSnap.data() || {};
-    const scoreRef = db.doc(`${SCORES}/${me.uid}_${k.key}`);
-    const scoreSnap = await tx.get(scoreRef);
-
-    const prev = (u.progress || {})[k.key] || {};
-    const entry = {
-      best: Math.max(prev.best || 0, score.total), stars: Math.max(prev.stars || 0, score.stars),
-      passed: !!(prev.passed || score.passed), plays: (prev.plays || 0) + 1, last: score.total,
-    };
-
-    let code = null;
-    if (score.passed && k.certifiable && !prev.passed) {
-      code = certCode(k.levelId);
-      tx.set(db.doc(`${CERTS}/${code}`), {
-        code, uid: me.uid, name: u.name || 'Learner', journey: 'entrepreneur', level: k.levelId,
-        score: score.total, stars: score.stars, parts: score.parts, issuedAt: Date.now(),
-      });
-    }
-    tx.update(userRef, { [`progress.${k.key}`]: entry });
-    if (!scoreSnap.exists || scoreSnap.data().score < score.total) {
-      tx.set(scoreRef, {
-        uid: me.uid, name: u.name || 'Learner', key: k.key, score: score.total, profit: score.profit,
-        rank: `${k.key}#${pad(score.total)}`, at: Date.now(),
-      });
-    }
-    tx.update(runRef, { status: 'closed', score: score.total, closedAt: FieldValue.serverTimestamp() });
-    return { score, progress: { ...(u.progress || {}), [k.key]: entry }, certCode: code };
-  });
-}
-
 async function leaderboard(db, q) {
   const key = String(q.key || '');
-  if (!parseKey(key) && !/^farm[1-6]$/.test(key)) throw new ApiError(400, 'invalid', 'Unknown level.');
+  if (!/^farm[1-6]$/.test(key)) throw new ApiError(400, 'invalid', 'Unknown level.');
   // one field holds level and score, so no extra index is needed
   const snap = await db.collection(SCORES)
     .where('rank', '>=', `${key}#`).where('rank', '<=', `${key}#~`)
@@ -216,11 +116,10 @@ async function oneCert(db, q) {
 
 // ---------- farmer journey ----------
 const FARM_ACTIONS = new Set(['plots', 'auto', 'plant', 'water', 'manure', 'book', 'harvest', 'reserve', 'sellMarket', 'sellRestaurant', 'finish']);
-const FARM0 = { stage: 1, seasonNo: 1, wallet: START_WALLET, seedKg: 0, restaurants: 0, history: [] };
 
 async function farm(db, me) {
   const snap = await db.doc(`${USERS}/${me.uid}`).get();
-  return (snap.exists && snap.data().farm) || FARM0;
+  return upgradeFarm(snap.exists ? snap.data().farm : null);
 }
 
 async function farmStart(db, me, body) {
@@ -229,7 +128,7 @@ async function farmStart(db, me, body) {
   const userRef = db.doc(`${USERS}/${me.uid}`);
   const snap = await userRef.get();
   const u = snap.exists ? snap.data() : await profile(db, me, {});
-  let f = u.farm || FARM0;
+  let f = upgradeFarm(u.farm);
   if (stageFor(f.stage).premium && !u.premium) throw new ApiError(403, 'premium', 'This needs Premium.');
   if (f.wallet < RESCUE_WALLET) { f = { ...f, wallet: RESCUE_WALLET, rescued: (f.rescued || 0) + 1 }; await userRef.set({ farm: f }, { merge: true }); }
   const seed = Math.floor(Math.random() * 1e9);
@@ -274,7 +173,7 @@ async function farmSubmit(db, me, body) {
       passed: !!(prev.passed || score.passed), plays: (prev.plays || 0) + 1, last: score.total,
     };
     const history = [{ seasonNo: s.seasonNo, stage: s.stage, season: s.season, total: score.total, profit: score.profit, passed: score.passed }, ...((run.profile.history) || [])].slice(0, 12);
-    const next = { ...nextProfile(s, score), history, rescued: run.profile.rescued || 0 };
+    const next = { v: freshFarm().v, ...nextProfile(s, score), history, rescued: run.profile.rescued || 0 };
 
     let code = null;
     if (score.passed && !prev.passed) {
@@ -325,8 +224,6 @@ export default async function handler(req, res) {
       if (req.method !== 'POST') throw new ApiError(405, 'method', 'Use POST.');
       const me = await userFrom(req);
       if (action === 'profile') out = await profile(db, me, body);
-      else if (action === 'start') out = await start(db, me, body);
-      else if (action === 'submit') out = await submit(db, me, body);
       else if (action === 'certs') out = await certs(db, me);
       else if (action === 'farm') out = await farm(db, me);
       else if (action === 'farmStart') out = await farmStart(db, me, body);
