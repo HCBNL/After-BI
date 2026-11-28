@@ -1,6 +1,5 @@
 /**
- * The moving wallpaper: AfterBI blue drifting through purple, a hint of pink
- * and teal, and night blue, with the owner's petals turning on top. Used for
+ * The moving wallpaper: AfterBI blue drifting into night blue and back, with the owner's petals turning on top. Used for
  * the opening screen, the PIN screen, PIN setup and the organisation gate, so
  * opening the app is one continuous scene rather than a loader then a page.
  * A waiting wallpaper (`logo`) carries the three white bars in the middle and
