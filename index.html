@@ -89,8 +89,8 @@
       html[data-theme='dark'] { --sk-page: #161618; --sk-card: #232325; --sk-line: rgba(255,255,255,.09); --sk-fill: #1c1c1e; --sk-ink: #ffffff; }
       html, body { margin: 0; height: 100%; background: var(--sk-page); }
       /*
-        While the app opens: the moving wallpaper (AfterBI blue drifting through
-        purple, pink, teal and night blue) with the petals turning, the three
+        While the app opens: the moving wallpaper (AfterBI blue drifting
+        into night blue and back) with the petals turning, the three
         white bars of the logo in the middle and the name and line at the foot.
         When the PIN screen (or sign in) has drawn, the bars rush forward,
         filling the screen and fading, and the page shows through them; see
@@ -103,9 +103,9 @@
       html[data-boot='site'] #splash > * { display: none; }
       #splash .ab-wall-l { position: absolute; inset: -25%; pointer-events: none; z-index: -1; }
       #splash .ab-wall-a { background: radial-gradient(45% 40% at 30% 30%, #2f6bff 0%, transparent 70%), radial-gradient(50% 45% at 75% 70%, #0b2bd1 0%, transparent 70%); animation: ab-wall-drift 26s ease-in-out infinite alternate; }
-      #splash .ab-wall-b { background: radial-gradient(50% 45% at 72% 28%, #7c3aed 0%, transparent 72%), radial-gradient(45% 40% at 22% 78%, #5b21b6 0%, transparent 72%); opacity: 0; animation: ab-wall-fade 18s ease-in-out infinite, ab-wall-drift 30s ease-in-out infinite alternate-reverse; }
+      #splash .ab-wall-b { background: radial-gradient(50% 45% at 72% 28%, #0b2bd1 0%, transparent 72%), radial-gradient(45% 40% at 22% 78%, #0a1f8f 0%, transparent 72%); opacity: 0; animation: ab-wall-fade 18s ease-in-out infinite, ab-wall-drift 30s ease-in-out infinite alternate-reverse; }
       #splash .ab-wall-c { background: linear-gradient(165deg, #0c1550 0%, #050a26 100%); opacity: 0; animation: ab-wall-dark 24s ease-in-out infinite; }
-      #splash .ab-wall-d { background: radial-gradient(30% 28% at 85% 85%, rgba(236,72,153,.7) 0%, transparent 70%), radial-gradient(28% 26% at 12% 15%, rgba(14,165,233,.7) 0%, transparent 70%); opacity: 0; animation: ab-wall-fade 14s ease-in-out 5s infinite; }
+      #splash .ab-wall-d { background: radial-gradient(30% 28% at 85% 85%, rgba(8,20,110,.7) 0%, transparent 70%), radial-gradient(28% 26% at 12% 15%, rgba(8,20,110,.7) 0%, transparent 70%); opacity: 0; animation: ab-wall-fade 14s ease-in-out 5s infinite; }
       #splash svg { position: absolute; color: #fff; animation: ab-turn 90s linear infinite; }
       #splash .p1 { right: -9vmin; top: -7vmin; width: max(34vmin, 170px); height: max(34vmin, 170px); }
       #splash .p2 { left: -12vmin; bottom: -10vmin; width: max(48vmin, 230px); height: max(48vmin, 230px); animation-direction: reverse; animation-duration: 120s; }
