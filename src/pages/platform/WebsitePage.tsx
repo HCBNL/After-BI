@@ -1,17 +1,15 @@
 /**
  * Platform → Website.
  *
- * THE LANDING PAGE'S PICTURES LIVE HERE
+ * WHAT IS SET HERE
  *
- * The cover on afterbi.com (pictures or silent video, with optional words),
- * the module cover images and the picture on the About page are all set on
- * this screen. The site ships no photograph of its own: anything left empty
- * draws a designed stand-in instead, so a deployment that never uploads
- * anything still has a finished front page.
+ * Testimonials, demo videos, follow links, the Custom offer and the Partner
+ * Programme. There are no picture uploads: every picture on the public site
+ * is one of the owner's artworks, shipped with the code.
  *
  * WHY THE WORDS ARE NOT HERE
  *
- * Mostly pictures. The AfterBI Custom card and the Partner Programme are
+ * The AfterBI Custom card and the Partner Programme are
  * the exceptions, because they are offers that change. The headlines, the plans, the FAQ and the
  * module copy live in `lib/site.ts` and ship in the bundle, which buys two
  * things: the landing page paints its words on the first frame with no read at
@@ -35,6 +33,9 @@
  */
 
 import { useState } from 'react';
+import { LockButton, useEditLock } from '@/components/lock/EditLock';
+import { cn } from '@/lib/cn';
+import { deleteImages } from '@/lib/cloudinary';
 import { ExternalLink, Plus, Send, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Alert, Button, Card, CardHeader, Field, Input, useToast } from '@/components/ui';
@@ -51,7 +52,6 @@ import {
 import { SOCIAL_FIELDS } from '@/lib/social';
 import { VideoPicker } from './website/VideoPicker';
 import { CustomEditor } from './website/ProgrammeEditors';
-import { SiteImageSlots } from './website/SiteImageSlots';
 import { TestimonialEditor } from './website/TestimonialEditor';
 
 export default function WebsitePage() {
@@ -61,6 +61,13 @@ export default function WebsitePage() {
   const [draft, setDraft] = useState<SiteHome | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /* Locked until asked, like Settings. Locking again without publishing puts back what is live. */
+  const { locked, lock, unlock } = useEditLock();
+  const toggleLock = () => {
+    if (locked) return unlock();
+    setDraft(null);
+    lock();
+  };
 
   /*
    * The draft is seeded from the server copy the first time it lands and then
@@ -77,9 +84,13 @@ export default function WebsitePage() {
     setError(null);
     try {
       await saveSiteHome(home);
+      /* Photos taken off the site are deleted from Cloudinary for good. */
+      const pics = (h: SiteHome | null | undefined) => [...(h?.testimonials ?? []).map((t) => t.photo), h?.aboutImage, h?.shareImage];
+      deleteImages(pics(data), pics(home));
       toast.success('Website published', 'The landing page is showing it now.');
       setDraft(null);
       reload();
+      lock();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not publish. Try again in a moment.');
     } finally {
@@ -93,7 +104,7 @@ export default function WebsitePage() {
     <>
       <PageHeader
         title="Website"
-        description="The ads in the app, every picture on the public website, the demo videos, follow links and the Custom offer."
+        description="Testimonials, demo videos, follow links and the Custom offer on the public website."
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -104,9 +115,12 @@ export default function WebsitePage() {
             >
               View
             </Button>
-            <Button size="sm" icon={<Send size={15} />} loading={busy} disabled={!dirty} onClick={() => void publish()}>
-              {dirty ? 'Publish' : 'Published'}
-            </Button>
+            <LockButton locked={locked} onToggle={toggleLock} />
+            {!locked && (
+              <Button size="sm" icon={<Send size={15} />} loading={busy} disabled={!dirty} onClick={() => void publish()}>
+                {dirty ? 'Publish' : 'Published'}
+              </Button>
+            )}
           </div>
         }
       />
@@ -114,7 +128,7 @@ export default function WebsitePage() {
       {loading && !home ? (
         <Loading label="Loading the website" rows={2} />
       ) : (
-        <div className="space-y-5">
+        <fieldset disabled={locked} aria-label={locked ? 'Website, locked' : 'Website'} className={cn('m-0 min-w-0 space-y-5 border-0 p-0', locked && 'ab-locked')}>
           {error && (
             <Alert tone="critical" title="Could not publish" defaultOpen>
               {error}
@@ -126,14 +140,6 @@ export default function WebsitePage() {
               These changes are only on this screen. Press Publish to put them on the landing page.
             </Alert>
           )}
-
-          <Card>
-            <CardHeader
-              title="Website pictures"
-              subtitle="Only a few pictures, where they matter. Upload, then press Publish."
-            />
-            <SiteImageSlots images={home?.images ?? {}} onChange={(images) => seed({ images })} />
-          </Card>
 
           <Card>
             <CardHeader
@@ -178,13 +184,11 @@ export default function WebsitePage() {
           <Card>
             <CardHeader
               title="AfterBI Custom"
-              subtitle="The optional built for you offer you can add to a proposal."
+              subtitle="The optional built for you offer, on the Pricing page and in the Handbook."
             />
             <CustomEditor value={home?.customBuild} onChange={(customBuild) => seed({ customBuild })} />
           </Card>
-
-
-        </div>
+        </fieldset>
       )}
     </>
   );

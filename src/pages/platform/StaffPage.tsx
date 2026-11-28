@@ -3,7 +3,7 @@
  *
  * A staff account (role `agent`) belongs to no organisation. When it signs in
  * it gets `/portal/staff`: its own ID card (signed by the CEO), business card
- * and the proposal maker. It can read nothing of any customer.
+ * and the Handbook. It can read nothing of any customer.
  */
 
 import { appUrl } from '@/lib/hosts';
@@ -97,7 +97,7 @@ export default function StaffPage() {
     <>
       <PageHeader
         title="AfterBI staff"
-        description="The people who sell AfterBI for you. They sign in at afterbi.com/login and get their own staff space: an ID card signed by the CEO, a digital business card and the proposal maker. They cannot see any customer."
+        description="The people who sell AfterBI for you. They sign in at afterbi.com/login and get their own staff space: an ID card signed by the CEO, a digital business card and the Handbook. They cannot see any customer."
         actions={
           <div className="flex items-center gap-2">
             <Button variant="outline" icon={<RefreshCw size={16} />} onClick={reload} loading={loading}>
@@ -196,7 +196,7 @@ export default function StaffPage() {
           <EmptyState
             icon={<UserCheck size={22} />}
             title="No staff yet"
-            description="Create an account for someone who sells AfterBI for you. They get their ID card, business card and proposals when they sign in."
+            description="Create an account for someone who sells AfterBI for you. They get their ID card, business card and the Handbook when they sign in."
           />
         </Card>
       ) : (

@@ -5,10 +5,12 @@
  */
 
 import { useState } from 'react';
+import { LockButton, useEditLock } from '@/components/lock/EditLock';
 import { Landmark, Pencil, Plus, Trash2, Wand2 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, Switch, useToast } from '@/components/ui';
 import { ImagePicker } from '@/components/ImagePicker';
+import { deleteImages } from '@/lib/cloudinary';
 import { BankLogo } from '@/components/brand/BankLogo';
 import { useAsync } from '@/hooks/useAsync';
 import { bankIdFor, COMMON_BANKS, listBankProfiles, removeBankProfile, saveBankProfile, type BankProfile } from '@/lib/bankProfiles';
@@ -19,6 +21,8 @@ export default function BanksPage() {
   const [editing, setEditing] = useState<Partial<BankProfile> | null>(null);
   const [seeding, setSeeding] = useState(false);
   const banks = data ?? [];
+  /* Locked until asked, like Settings: the banks every organisation picks from. */
+  const { locked, lock, toggle } = useEditLock();
 
   const addCommon = async () => {
     setSeeding(true);
@@ -28,6 +32,7 @@ export default function BanksPage() {
       for (const name of list) await saveBankProfile({ name, logoUrl: '', color: '', active: true });
       toast.success(list.length ? `${list.length} banks added` : 'All there already', 'Now add each bank’s logo.');
       reload();
+      lock();
     } catch (err) {
       toast.error('Could not add them', err instanceof Error ? err.message : 'Try again.');
     } finally {
@@ -41,14 +46,19 @@ export default function BanksPage() {
         title="Bank profiles"
         description="The banks organisations choose from. Set the name and logo once; they only type their account number."
         actions={
-          <>
-            <Button variant="outline" icon={<Wand2 size={16} />} loading={seeding} onClick={() => void addCommon()}>
-              Add Nigerian banks
-            </Button>
-            <Button icon={<Plus size={16} />} onClick={() => setEditing({ active: true })}>
-              New bank
-            </Button>
-          </>
+          <div className="flex items-center gap-2">
+            <LockButton locked={locked} onToggle={toggle} />
+            {!locked && (
+              <>
+                <Button size="sm" variant="outline" icon={<Wand2 size={15} />} loading={seeding} onClick={() => void addCommon()}>
+                  Add Nigerian banks
+                </Button>
+                <Button size="sm" icon={<Plus size={15} />} onClick={() => setEditing({ active: true })}>
+                  New bank
+                </Button>
+              </>
+            )}
+          </div>
         }
       />
 
@@ -74,9 +84,11 @@ export default function BanksPage() {
                 <p className="text-caption text-muted">{b.logoUrl ? 'Logo set' : 'No logo yet'}</p>
               </div>
               {!b.active && <Badge tone="neutral">Hidden</Badge>}
-              <Button size="sm" variant="ghost" aria-label={`Edit ${b.name}`} onClick={() => setEditing(b)}>
-                <Pencil size={15} />
-              </Button>
+              {!locked && (
+                <Button size="sm" variant="ghost" aria-label={`Edit ${b.name}`} onClick={() => setEditing(b)}>
+                  <Pencil size={15} />
+                </Button>
+              )}
             </li>
           ))}
         </ul>
@@ -89,6 +101,8 @@ export default function BanksPage() {
           onSaved={() => {
             setEditing(null);
             reload();
+            /* Every change locks the list again. */
+            lock();
           }}
         />
       )}
@@ -109,6 +123,8 @@ function BankModal({ bank, onClose, onSaved }: { bank: Partial<BankProfile>; onC
     setBusy(true);
     try {
       await saveBankProfile({ id: bank.id, name, logoUrl, color, active });
+      /* The logo it replaced is deleted from Cloudinary for good. */
+      deleteImages([bank.logoUrl], [logoUrl]);
       toast.success('Saved');
       onSaved();
     } catch (err) {
@@ -123,6 +139,7 @@ function BankModal({ bank, onClose, onSaved }: { bank: Partial<BankProfile>; onC
     setBusy(true);
     try {
       await removeBankProfile(bank.id);
+      deleteImages([bank.logoUrl]);
       onSaved();
     } catch (err) {
       toast.error('Not removed', err instanceof Error ? err.message : undefined);
