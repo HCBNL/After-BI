@@ -13,7 +13,6 @@ export const HOME_LAYOUTS: { id: HomeLayout; name: string; description: string }
 ];
 
 const CHANGED = 'afterbi:home-layout';
-const SEEN = 'afterbi.home.chooser.seen';
 const keyFor = (uid: string) => `afterbi.home.layout.${uid}`;
 
 function announce() {
@@ -34,23 +33,6 @@ function saveHomeLayout(uid: string, layout: HomeLayout): void {
     localStorage.setItem(keyFor(uid), layout);
   } catch {
     /* Private mode. The choice still holds for this visit. */
-  }
-  announce();
-}
-
-function readSeen(): boolean {
-  try {
-    return localStorage.getItem(SEEN) === '1';
-  } catch {
-    return true;
-  }
-}
-
-export function markChooserSeen(): void {
-  try {
-    localStorage.setItem(SEEN, '1');
-  } catch {
-    /* nothing to do */
   }
   announce();
 }
@@ -78,15 +60,4 @@ export function useHomeLayout(uid: string | undefined): [HomeLayout, (next: Home
   );
 
   return [layout, choose];
-}
-
-/** False until the chooser has been opened once. The button wears a dot until then. */
-export function useChooserSeen(): boolean {
-  const [seen, setSeen] = useState(readSeen);
-  useEffect(() => {
-    const sync = () => setSeen(readSeen());
-    window.addEventListener(CHANGED, sync);
-    return () => window.removeEventListener(CHANGED, sync);
-  }, []);
-  return seen;
 }
