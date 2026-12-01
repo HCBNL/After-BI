@@ -1,0 +1,294 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  GENERATED FILE — do not edit by hand.
+
+  Run `npm run sitemap` after adding or removing a public route, and commit
+  the result. The source of truth is scripts/sitemap.mjs.
+
+  17 pages × 2 languages = 34 addresses, and every one of them
+  returns a different document. A sitemap is a list of pages a crawler should
+  fetch, not a list of things the site would like to rank for: padding it with
+  anchors on the front page teaches a crawler nothing and asks it to fetch the
+  same document four times.
+
+  Each entry names every edition of itself, itself included. That reciprocity
+  is what makes Google treat the pair as one page in two languages rather than
+  as two pages competing for the same result.
+-->
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:xhtml="http://www.w3.org/1999/xhtml"
+>
+  <url>
+    <loc>https://getschool.app/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/" />
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/fr/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/" />
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/features</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features" />
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/fr/features</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features" />
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/features/getschool-ai</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features/getschool-ai" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features/getschool-ai" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features/getschool-ai" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/fr/features/getschool-ai</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features/getschool-ai" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features/getschool-ai" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features/getschool-ai" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/features/cbt-exams</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features/cbt-exams" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features/cbt-exams" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features/cbt-exams" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/fr/features/cbt-exams</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features/cbt-exams" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features/cbt-exams" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features/cbt-exams" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/features/id-cards</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features/id-cards" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features/id-cards" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features/id-cards" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/fr/features/id-cards</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features/id-cards" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features/id-cards" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features/id-cards" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/features/school-fees</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features/school-fees" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features/school-fees" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features/school-fees" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/fr/features/school-fees</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features/school-fees" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features/school-fees" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features/school-fees" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/features/report-cards</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features/report-cards" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features/report-cards" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features/report-cards" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/fr/features/report-cards</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features/report-cards" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features/report-cards" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features/report-cards" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/features/lesson-notes</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features/lesson-notes" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features/lesson-notes" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features/lesson-notes" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/fr/features/lesson-notes</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features/lesson-notes" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features/lesson-notes" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features/lesson-notes" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/features/attendance</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features/attendance" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features/attendance" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features/attendance" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/fr/features/attendance</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features/attendance" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features/attendance" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features/attendance" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/features/question-papers</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features/question-papers" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features/question-papers" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features/question-papers" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/fr/features/question-papers</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features/question-papers" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features/question-papers" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features/question-papers" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/features/parent-portal</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features/parent-portal" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features/parent-portal" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features/parent-portal" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/fr/features/parent-portal</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/features/parent-portal" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/features/parent-portal" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/features/parent-portal" />
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/create</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/create" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/create" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/create" />
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/fr/create</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/create" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/create" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/create" />
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/demo</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/demo" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/demo" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/demo" />
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/fr/demo</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/demo" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/demo" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/demo" />
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/about</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/about" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/about" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/about" />
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/fr/about</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/about" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/about" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/about" />
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/pricing</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/pricing" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/pricing" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/pricing" />
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/fr/pricing</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/pricing" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/pricing" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/pricing" />
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/partners</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/partners" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/partners" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/partners" />
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/fr/partners</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/partners" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/partners" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/partners" />
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/blog</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/blog" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/blog" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/blog" />
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://getschool.app/fr/blog</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://getschool.app/blog" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://getschool.app/fr/blog" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://getschool.app/blog" />
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+</urlset>
