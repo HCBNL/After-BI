@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+ <defs>
+  <pattern id="fine-blue-lines" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 1H5" stroke="#B8D9FF" stroke-width="1" opacity=".62"/></pattern>
+  <g id="coin"><path d="M0 0v17c0 10 26 18 57 18s57-8 57-18V0" fill="#0754CF"/><path d="M0 0v17c0 10 26 18 57 18s57-8 57-18V0" fill="url(#fine-blue-lines)"/><ellipse cx="57" cy="0" rx="57" ry="18" fill="#78B6FF"/><ellipse cx="57" cy="0" rx="49" ry="13" fill="#A9D4FF"/><path d="M7 18c20 14 80 15 100 0" fill="none" stroke="#003DA8" stroke-width="2" opacity=".65"/></g>
+ </defs>
+ <ellipse cx="201" cy="345" rx="168" ry="10" fill="#91B7EC" opacity=".62"/>
+ <g transform="translate(44 264)"><use href="#coin"/><use href="#coin" y="-24"/><use href="#coin" y="-48"/><use href="#coin" y="-72"/></g>
+ <g transform="translate(190 264)"><use href="#coin"/><use href="#coin" y="-24"/><use href="#coin" y="-48"/><use href="#coin" y="-72"/><use href="#coin" y="-96"/><use href="#coin" y="-120"/><use href="#coin" y="-144"/></g>
+ <g transform="translate(123 284)">
+  <circle cx="66" cy="0" r="66" fill="#003DA8"/>
+  <circle cx="61" cy="-5" r="66" fill="#0866F5"/>
+  <circle cx="61" cy="-5" r="66" fill="url(#fine-blue-lines)"/>
+  <circle cx="61" cy="-5" r="53" fill="none" stroke="#B7DCFF" stroke-width="7"/>
+  <path d="M61 -42v74M80 -28c-12-11-34-9-39 5-6 16 10 22 24 27 18 7 23 18 12 29-10 10-29 8-40-2" fill="none" stroke="#EAF5FF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+ </g>
+</svg>

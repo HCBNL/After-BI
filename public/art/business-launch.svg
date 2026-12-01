@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400" role="img" aria-label="AfterBI Business Launch illustration">
+<defs><pattern id="launchStripes" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 1H5" stroke="#B8D9FF" stroke-width="1" opacity=".67"/></pattern></defs>
+<ellipse cx="198" cy="349" rx="146" ry="9" fill="#91B7EC" opacity=".45"/>
+<!-- angled rocket fins -->
+<path d="M146 236 91 250 67 311 142 284 172 263Z" fill="#003DA8"/>
+<path d="M146 231 88 245 64 305 139 278 172 257Z" fill="#0866F5"/>
+<path d="M146 231 88 245 64 305 139 278 172 257Z" fill="url(#launchStripes)"/>
+<path d="M230 170 264 200 298 280 237 254 204 222Z" fill="#003DA8"/>
+<path d="M226 164 260 194 294 274 233 248 200 216Z" fill="#0866F5"/>
+<path d="M226 164 260 194 294 274 233 248 200 216Z" fill="url(#launchStripes)"/>
+<!-- main rocket body -->
+<path d="M139 263C144 175 199 102 259 60 284 120 278 216 219 286Z" fill="#003DA8" transform="translate(7 7)"/>
+<path d="M139 263C144 175 199 102 259 60 284 120 278 216 219 286Z" fill="#0866F5"/>
+<path d="M139 263C144 175 199 102 259 60 284 120 278 216 219 286Z" fill="url(#launchStripes)"/>
+<path d="M211 99Q235 76 259 60Q274 94 278 129Q250 132 211 99Z" fill="#003DA8"/>
+<path d="M211 99Q235 76 259 60Q274 94 278 129Q250 132 211 99Z" fill="url(#launchStripes)"/>
+<path d="M158 238Q175 145 247 84" fill="none" stroke="#9BCBFF" stroke-width="7" stroke-linecap="round" opacity=".8"/>
+<circle cx="222" cy="168" r="36" fill="#003DA8"/>
+<circle cx="219" cy="164" r="34" fill="#D9EDFF" stroke="#73B3FF" stroke-width="8"/>
+<circle cx="219" cy="164" r="21" fill="#0754CF"/>
+<path d="M211 150q18-7 27 9" fill="none" stroke="#9ACBFF" stroke-width="5" stroke-linecap="round"/>
+<!-- nozzle and flame -->
+<path d="M151 260 220 284 204 305 145 282Z" fill="#003DA8"/>
+<path d="M153 260 216 283 201 298 147 279Z" fill="#80BBFF"/>
+<path d="M151 284Q101 309 95 345Q143 334 179 308Q161 338 135 355Q196 337 203 297Z" fill="#0754CF"/>
+<path d="M157 289Q121 317 115 340Q147 328 179 307Z" fill="#B6DCFF"/>
+<!-- launch accent stars -->
+<path d="m96 123 7 15 15 7-15 7-7 15-7-15-15-7 15-7Z" fill="#0866F5"/>
+<path d="m309 100 5 11 11 5-11 5-5 11-5-11-11-5 11-5Z" fill="#78B6FF"/>
+<circle cx="316" cy="212" r="6" fill="#0866F5"/>
+<circle cx="80" cy="203" r="5" fill="#78B6FF"/>
+</svg>
