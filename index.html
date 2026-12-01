@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!--
+      The app is a fixed canvas, not a document.
+
+      `user-scalable=no, maximum-scale=1` is deliberate and it is a trade: it
+      does cost anyone who would pinch to magnify a score sheet, which is a
+      real loss. It is here because the alternative was worse — the layout
+      reads as a set of cards, a half-zoomed card looks broken rather than
+      magnified, and every accidental pinch left a teacher on a page they could
+      not get square again mid-way through entering marks. The score grid
+      scrolls inside its own container instead, and text is 16px everywhere it
+      can be tapped into.
+
+      It only covers Android and desktop. iOS Safari ignores it, so the pinch
+      is blocked in `src/main.tsx` and the rest is `touch-action: pan-y` in
+      `src/index.css`. All three are needed; none is sufficient.
+
+      `interactive-widget=resizes-content` keeps the layout inside what is left
+      of the screen when the on-screen keyboard opens, instead of the keyboard
+      covering a sticky action bar.
+    -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+
+    <!--
+      THE LANGUAGE, STAMPED BEFORE ANYTHING ELSE RUNS.
+
+      This one file is served for every address, so it ships with `lang="en"`
+      on the element and `/fr/pricing` would be a French page announcing
+      itself as English — to a screen reader, which would then read it in an
+      English voice, and to a crawler, which takes the attribute seriously.
+
+      React corrects it a moment later, which is too late for both: assistive
+      technology has already chosen a voice, and a crawler that does not
+      execute scripts never sees the correction at all. Four lines inline, no
+      request, no parser block, and the document is honest from the first byte.
+
+      The test matches a whole path segment, so `/french-schools` stays
+      English. It is the same rule as `splitLangPath` in
+      `src/lib/i18n/locale.ts`; they are short enough to be worth repeating
+      and must agree.
+    -->
+    <script>
+      (function () {
+        var m = /^\/(fr)(?=\/|$)/.exec(location.pathname);
+        if (m) document.documentElement.lang = m[1];
+      })();
+    </script>
+
+    <!--
+      A fallback only. Every route declares its own title and description
+      through `src/components/Seo.tsx`, which React 19 hoists into this
+      head — the product page as GetSchool, the school's pages as the school.
+    -->
+    <title>GetSchool</title>
+    <meta name="application-name" content="GetSchool" />
+    <meta name="author" content="GetSchool" />
+    <!--
+      Ignored by Google, read by a few others, and useful here as the list the
+      page's own headings are written against. See `src/lib/seo.ts`.
+    -->
+    <meta
+      name="keywords"
+      content="GetSchool, GetSchool AI, school management software, school management system for African schools, school portal, student information system, report card software, broadsheet, attendance register app, AI lesson notes, scheme of work, question bank, CBT, parent portal, school software Africa, logiciel de gestion scolaire, gestion d'école, bulletin scolaire, cahier de textes, logiciel scolaire Afrique"
+    />
+
+    <!--
+      Africa, not one country.
+
+      This was `geo.region: NG`, which is a instruction to a crawler to treat
+      the site as Nigerian and to rank it accordingly elsewhere. The software
+      is built for the way schools work across the continent — three terms,
+      WAEC style grading, one login per household, a network that comes and
+      goes — so the market is stated as the continent and the language as
+      plain English rather than en-NG.
+    -->
+    <meta name="geo.region" content="ZZ" />
+    <meta name="geo.placename" content="Africa" />
+    <!--
+      NO STATIC CANONICAL, DESCRIPTION OR og: TAGS HERE ANY MORE.
+
+      There were, and they were doing real damage. This file is served for
+      every route — /about, /features, /pricing and every article — so a
+      canonical hardcoded to the home page shipped on all of them. React's
+      `<Seo>` then appended the correct one, leaving TWO canonical links with
+      different values in the same document.
+
+      Google's rule for that is not "pick the better one": conflicting
+      canonicals are ignored altogether, and it decides for itself. The same
+      page also carried two descriptions and two og:titles, so a shared link
+      to the pricing page could preview as the home page.
+
+      `Seo` renders on every public route without exception and sets all of
+      these per page, so the static copies were never a fallback for anything —
+      only a second, wrong answer. The icons, manifest and theme colour below
+      stay: they are the same on every page and `Seo` does not touch them.
+    -->
+
+    <!-- ------------------------------------------------------------ icons -->
+    <!--
+      The SVG is what a modern browser uses and it stays sharp on any display.
+      The PNG is for the handful that still refuse one, and Apple needs its own
+      because iOS applies its own rounding and rejects transparency.
+    -->
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="mask-icon" href="/icon.svg" color="#000000" />
+
+    <!-- ------------------------------------------------------------- pwa -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <!--
+      The colour the OS paints its own chrome with, before any script runs.
+
+      Two tags rather than one, because the right answer depends on the phone's
+      appearance: the page's own white in light mode, the page's own near-black
+      in dark mode, so Android's status bar becomes the app and the system picks
+      glyphs to suit it. This used to be one tag holding the brand red, which
+      put a red bar above every screen.
+
+      A visitor who picks dark while the phone is light is a case no media query
+      can express, so `applyTheme` in src/lib/theme.ts retires this pair and
+      takes over with a single tag the moment it runs. Keep both in step.
+    -->
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0d10" media="(prefers-color-scheme: dark)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="GetSchool" />
+    <!--
+      Deliberate, and the only value that lets the app paint its own status bar
+      area. It also forces the clock to white for the life of the installed app,
+      which is why the strip under it cannot go light — the full explanation is
+      on `.status-bar-scrim` in src/index.css. Do not "fix" this to `default`
+      without reading it.
+    -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+    <!-- ------------------------------------------------------------ fonts -->
+    <!--
+      Loaded without blocking the first paint.
+
+      A plain <link rel="stylesheet"> to Google Fonts is render-blocking: the
+      browser will not paint one pixel until that request comes back, and on a
+      Nigerian mobile connection that is a third of a second of white screen
+      before anything has even been attempted. `media="print"` makes the
+      browser fetch it at low priority and apply it to nothing; the `onload`
+      flips it to `all` the moment it arrives.
+
+      The cost is that the first frame is drawn in the system font and swaps to
+      Inter a moment later. `display=swap` already caused that swap; this only
+      moves it earlier, and a page that appears in the wrong font beats a page
+      that has not appeared.
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://res.cloudinary.com" />
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
+      rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
+
+    <!-- ------------------------------------------------------------ theme -->
+    <!--
+      Stamped before anything is painted.
+
+      `src/lib/theme.ts` does this too, but it runs inside the JavaScript
+      bundle — which is a megabyte away. Everything below paints before that,
+      so without these four lines somebody who chose dark would watch a white
+      app shell for the length of the download and then have it turn black.
+      Kept deliberately tiny and dependency-free; the real module takes over
+      when it loads and agrees with this.
+    -->
+    <script>
+      (function () {
+        try {
+          var choice = localStorage.getItem('sss.theme');
+          var dark =
+            choice === 'dark' ||
+            (choice !== 'light' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          root.dataset.theme = dark ? 'dark' : 'light';
+          root.style.colorScheme = dark ? 'dark' : 'light';
+
+          /*
+            NOTHING IS HELD OPEN HERE ANY MORE.
+
+            A public address used to set `data-hold`, which kept this screen up
+            until the page behind it had fetched its settings and loaded every
+            picture on its first screen, with an eight second failsafe. A first
+            time visitor on a slow connection therefore met a motionless navy
+            screen with a logo on it, which reads as a site that has hung, and
+            left. This screen now lasts exactly as long as it takes the
+            first real page to draw: bootDone() in src/lib/boot.ts fades it out,
+            with a nine second safety timer.
+          */
+        } catch (e) {
+          /* blocked storage, an old browser: the CSS below has its own default */
+        }
+      })();
+    </script>
+
+    <!-- ------------------------------------------------------- the shell -->
+    <!--
+      The start-up screen, in the Contoric pattern: a clean page, the G comes
+      in boldly, the red square lands, "etschool" follows to complete the name,
+      and a few of the education artworks float in around it. Painted before
+      a byte of JavaScript has arrived. It sits outside #root, so React never
+      removes it; bootDone() (src/lib/boot.ts) fades it out once the real
+      page has drawn. Self-contained so a change to the app's stylesheet
+      cannot break it.
+    -->
+    <style>
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        background: #ffffff;
+        color: #161618;
+        font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+      }
+      [data-theme='dark'] #boot { background: #161618; color: #ffffff; }
+      #boot.bt-out { opacity: 0; transform: scale(1.02); pointer-events: none; transition: opacity 0.4s ease, transform 0.4s ease; }
+
+      /* The name: the G arrives first, then the rest of the word slides out of it. */
+      #boot .bt-lockup { position: relative; z-index: 2; display: flex; align-items: baseline; }
+      #boot .bt-g { width: 92px; height: 92px; flex: none; transform: scale(0.2) rotate(-25deg); opacity: 0; animation: bt-g 0.75s cubic-bezier(0.2, 1.4, 0.35, 1) 0.05s forwards; }
+      #boot .bt-g rect { transform-box: fill-box; transform-origin: center; transform: scale(0); animation: bt-sq 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) 0.6s forwards; }
+      #boot .bt-rest { display: inline-block; overflow: hidden; max-width: 0; white-space: nowrap; font-weight: 800; font-size: 125px; line-height: 1; letter-spacing: -0.045em; animation: bt-rest 0.6s cubic-bezier(0.3, 0.9, 0.3, 1) 0.85s forwards; }
+      @keyframes bt-g { to { transform: none; opacity: 1; } }
+      @keyframes bt-sq { to { transform: scale(1); } }
+      @keyframes bt-rest { to { max-width: 6em; } }
+
+      /* The secondary artworks, floating in around the name. */
+      #boot .bt-art { position: absolute; z-index: 1; width: 120px; height: 120px; opacity: 0; animation: bt-art-in 0.7s ease forwards, bt-bob 5s ease-in-out infinite; }
+      #boot .bt-art img { width: 100%; height: 100%; display: block; }
+      #boot .a1 { left: 12%; top: 14%; animation-delay: 0.3s, 1s; }
+      #boot .a2 { right: 13%; top: 12%; animation-delay: 0.45s, 1.4s; }
+      #boot .a3 { left: 6%; top: 50%; animation-delay: 0.6s, 0.6s; }
+      #boot .a4 { right: 7%; top: 52%; animation-delay: 0.75s, 1.8s; }
+      #boot .a5 { left: 22%; bottom: 9%; animation-delay: 0.9s, 1.2s; }
+      #boot .a6 { right: 22%; bottom: 8%; animation-delay: 1.05s, 0.8s; }
+      @keyframes bt-art-in { from { opacity: 0; transform: translateY(24px) scale(0.85); } to { opacity: 1; transform: none; } }
+      @keyframes bt-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -12px; } }
+
+      @media (max-width: 720px) {
+        #boot .bt-g { width: 52px; height: 52px; }
+        #boot .bt-rest { font-size: 71px; }
+        #boot .bt-art { width: 72px; height: 72px; }
+        #boot .a1 { left: 8%; top: 12%; } #boot .a2 { right: 8%; top: 16%; }
+        #boot .a3 { left: 4%; top: 64%; } #boot .a4 { right: 4%; top: 28%; }
+        #boot .a5 { left: 14%; bottom: 10%; } #boot .a6 { right: 12%; bottom: 14%; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot .bt-g, #boot .bt-g rect, #boot .bt-rest, #boot .bt-art { animation: none; opacity: 1; transform: none; }
+        #boot .bt-rest { max-width: 6em; }
+      }
+      /*
+        The honest ending. If the code never arrives (dead connection, a chunk
+        that 404s after a deploy) the script at the bottom of <body> flips
+        this on after twelve seconds instead of animating for ever.
+      */
+      #boot-stuck { display: none; position: relative; z-index: 3; padding: 40px 24px; text-align: center; }
+      [data-boot-stuck] #boot-stuck { display: block; }
+      [data-boot-stuck] #boot .bt-lockup, [data-boot-stuck] #boot .bt-art { display: none; }
+      #boot-stuck h1 { margin: 0; font-size: 17px; font-weight: 700; }
+      #boot-stuck p { margin: 8px 0 20px; font-size: 14px; line-height: 1.6; opacity: 0.65; }
+      #boot-stuck button { font: inherit; font-weight: 700; font-size: 14px; color: #fff; background: #161618; border: 0; border-radius: 999px; padding: 12px 22px; }
+      [data-theme='dark'] #boot-stuck button { background: #ffffff; color: #161618; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <div id="boot">
+      <div class="bt-lockup" aria-hidden="true">
+        <svg class="bt-g" viewBox="21.5 22.5 53.8 53.8"><path d="M69.6 32.4 A26.5 26.5 0 1 0 61.6 72.5 L61.6 74.4 Q61.6 75.8 63 75.8 L73.4 75.8 Q74.8 75.8 74.8 74.4 L74.8 59.2 Q74.8 57.8 73.4 57.8 L62.29 57.8 A15.8 15.8 0 1 1 61.08 38.89 Z" fill="currentColor"/><rect x="61.8" y="42.5" width="13" height="12.7" rx="1.4" fill="#ff0a22"/></svg>
+        <span class="bt-rest">etschool</span>
+      </div>
+      <span class="bt-art a1" aria-hidden="true"><img src="/art/graduation.svg" alt="" /></span>
+      <span class="bt-art a2" aria-hidden="true"><img src="/art/mathematics.svg" alt="" /></span>
+      <span class="bt-art a3" aria-hidden="true"><img src="/art/literature-reading.svg" alt="" /></span>
+      <span class="bt-art a4" aria-hidden="true"><img src="/art/chemistry-flask.svg" alt="" /></span>
+      <span class="bt-art a5" aria-hidden="true"><img src="/art/school-campus.svg" alt="" /></span>
+      <span class="bt-art a6" aria-hidden="true"><img src="/art/geography.svg" alt="" /></span>
+      <div id="boot-stuck" role="alert">
+        <h1>This is taking too long</h1>
+        <p>Your connection may have dropped. Check it and try again.</p>
+        <button type="button" onclick="location.reload()">Try again</button>
+      </div>
+    </div>
+
+    <script>
+      // Twelve seconds is long past the worst honest load and well short of
+      // the point where somebody has decided the app is broken.
+      setTimeout(function () {
+        if (!window.__gsBootDone && document.getElementById('boot')) document.documentElement.setAttribute('data-boot-stuck', '');
+      }, 12000);
+    </script>
+
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

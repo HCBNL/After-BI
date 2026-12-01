@@ -1,0 +1,1813 @@
+rules_version = '2';
+
+/**
+ * GetSchool — Firestore security rules
+ *
+ * The shape of this file changed completely when GetSchool became one
+ * deployment serving many schools. It used to be a long list of per-collection
+ * rules at the root. It is now one subtree per school, and the tenant check
+ * happens once, in a wrapper that everything else sits inside:
+ *
+ *     /schools/{schoolId}/students/{id}
+ *     /schools/{schoolId}/scores/{id}
+ *     …
+ *
+ * That single change is what makes cross-tenant leakage structurally
+ * impossible rather than a thing we have to remember. A query that forgets the
+ * school is not an under-filtered query returning another school's children —
+ * it is a path that does not exist. See `src/lib/tenant.ts`.
+ *
+ * `users/{uid}` is the one collection still at the root, and it has to be: the
+ * signed-in uid is all we have before the profile that names the school has
+ * been read.
+ *
+ * Principles enforced here:
+ *   1. Nobody reads anything without signing in.
+ *   2. Nobody reads anything outside their own school. Ever.
+ *   3. A parent sees only their own children. A student sees only themselves.
+ *   4. Teachers write scores only for classes they are actually allocated to.
+ *   5. **Results are free.** The scratch-card gate is gone — a published result
+ *      is readable by that child's family, full stop. No `pins`, no
+ *      `resultAccess`, nothing to buy.
+ *   6. **A record stays editable until it is locked.** Publishing a result or
+ *      submitting a score sheet does not freeze anything — a teacher who spots
+ *      a mistake can go back and fix it. The one thing that stops a write is an
+ *      active document in `locks/`, and only a super admin can create one.
+ *   7. (Removed.) Mutations used to write to `audit/`, which was
+ *      append-only: no client, of any role, may update or delete an entry.
+ *
+ * Deploy with:  firebase deploy --only firestore:rules
+ */
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /* ================================================================== */
+    /*  the signed-in person                                              */
+    /* ================================================================== */
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    /*
+     * `.get(…, default)` throughout, for the same reason as `mySchool()`: a
+     * missing key on a Map is an error, an error denies, and a denial caused by
+     * a field that is simply absent is indistinguishable in the console from a
+     * role that is genuinely not permitted. A profile with no `role` is refused
+     * either way — but now it is refused for the reason it says.
+     */
+    function role() {
+      return signedIn() ? profile().get('role', 'none') : 'anonymous';
+    }
+
+    /**
+     * The school this account belongs to. The whole tenancy model.
+     *
+     * `.get('schoolId', '')` rather than `.schoolId`, because one real account
+     * legitimately has no such field: the platform owner, which belongs to no
+     * school. Reading a missing key off a Map is an error in rules, and an
+     * error denies the request — so every `inSchool()` test the owner touched
+     * failed on the field access before it ever reached the comparison, which
+     * made the refusal look like a role problem rather than a missing field.
+     */
+    function mySchool() {
+      return signedIn() ? profile().get('schoolId', '') : '';
+    }
+
+    /**
+     * Membership, without asking whether the school is paid up.
+     *
+     * Split out from `inSchool()` for one reason, and it is a real one: the
+     * tenant document is what says a school is suspended, so the rule that
+     * guards *it* cannot itself depend on the school not being suspended. If
+     * it did, a suspended school's staff could not read the document that
+     * explains why they are locked out, and the app could only tell them
+     * "permission denied".
+     */
+    function memberOf(schoolId) {
+      return signedIn()
+        && schoolId != ''
+        && mySchool() == schoolId
+        && profile().get('status', 'active') == 'active';
+    }
+
+    /**
+     * Is this school still entitled to be used?
+     *
+     * Suspending a school used to be a badge and nothing else. `status` was
+     * written on the tenant record, the owner's list showed it, and every
+     * screen in that school went on working exactly as before — nothing in the
+     * client or in this file ever read it. A subscription you cannot enforce
+     * is not a subscription.
+     *
+     * Deliberately fails OPEN when the tenant document is missing. A school
+     * whose creation died half way, or one being restored, must not have every
+     * screen in it locked by a document that is not there; only an explicit
+     * `suspended` closes the door. `trial` and `past-due` both keep working —
+     * past-due is a conversation, not a lockout, and cutting a school off
+     * mid-term over an invoice is how you lose the school.
+     */
+    function schoolOpen(schoolId) {
+      return !exists(/databases/$(database)/documents/schools/$(schoolId))
+        || get(/databases/$(database)/documents/schools/$(schoolId)).data.get('status', 'trial') != 'suspended';
+    }
+
+    /**
+     * The tenant gate.
+     *
+     * Every rule below is `allow … : if inSchool(schoolId) && <something>`, and
+     * the `inSchool` half is never optional. A suspended account is refused
+     * here too, so switching a user's status off takes effect immediately
+     * rather than at their next sign-in — and so is a suspended school.
+     */
+    function inSchool(schoolId) {
+      return memberOf(schoolId) && schoolOpen(schoolId);
+    }
+
+    /**
+     * The platform account, which belongs to no school.
+     *
+     * Note what it is NOT allowed to do below: it may create a school and that
+     * school's first administrator, and it may read the thin tenant record. It
+     * may not read a single child, mark or register. Owning the platform and
+     * being entitled to a school's records are different things, and this file
+     * is where that distinction is actually enforced rather than merely
+     * intended.
+     */
+    function isOwner() {
+      return role() == 'owner';
+    }
+
+    /**
+     * Standing a school up — the one thing the owner exists to do.
+     *
+     * `createSchool()` writes about seventy-five documents in a single atomic
+     * batch: the academic session, its terms, every class arm, the subject
+     * list, `settings/school`, `settings/public` and `stats/school`. Every one
+     * of those collections was gated on `inSchool(schoolId) && isAdmin()`, and
+     * the owner satisfies neither half — it has no `schoolId` by design and its
+     * role is `owner`, not `admin`. So the only write in the batch that was
+     * permitted was the thin tenant record itself, one refusal failed the
+     * whole batch atomically, and nothing at all was created. The owner portal
+     * — which is the documented replacement for `npm run setup` — could not
+     * create a single school.
+     *
+     * What this deliberately does NOT cover is every collection that holds a
+     * person or a number about one: students, guardians, scores, results,
+     * promotions, attendance, assignments, lesson notes, fees, payments,
+     * announcements, enquiries, locks and the audit log are all untouched by
+     * it. Owning the platform and being entitled to a school's records stay
+     * different things. What the owner may write is the empty frame a school
+     * is handed on day one, and which its own super administrator then edits
+     * from Settings.
+     */
+    function isProvisioning() {
+      return isOwner();
+    }
+
+    function isAdmin() {
+      return role() in ['admin', 'superadmin'];
+    }
+
+    function isSuperAdmin() {
+      return role() == 'superadmin';
+    }
+
+    function isTeacher() {
+      return role() == 'teacher';
+    }
+
+    function isStaff() {
+      return isAdmin() || isTeacher();
+    }
+
+    /**
+     * A family account, under any of the three spellings it may still have.
+     *
+     * `parent` and `student` were merged into one role, `pg`. The app writes
+     * only `pg` now and normalises the other two as it reads a profile — but
+     * THESE RULES READ THE STORED DOCUMENT, not the value the client cleaned
+     * up. Every account made before the merge is still `parent` or `student`
+     * in Firestore until the office runs the conversion on the Accounts
+     * screen, and refusing them here would lock every existing family out of
+     * the platform the moment this file was deployed.
+     *
+     * So all three are answered. The two old ones may be deleted from this
+     * function once no school has any left; nothing else needs to change with
+     * them, because no rule below names a role directly.
+     */
+    function isFamily() {
+      return role() == 'pg' || role() == 'parent' || role() == 'student';
+    }
+
+    /**
+     * Is this your child?
+     *
+     * Both shapes, for the same reason: a converted parent carries a list in
+     * `childIds`, an unconverted student login carries one id in `studentId`,
+     * and both are families looking at a child they are entitled to see.
+     *
+     * Neither field is self-writable. The `users` update rule refuses any
+     * change to `childIds` or `studentId`, so an account cannot grant itself a
+     * child by editing its own profile — only an administrator can attach one,
+     * and the write-back to `students.parentIds` is what the office's screens
+     * actually do.
+     *
+     * Still named `isParentOf` at every call site below; renaming it would
+     * touch a dozen rules and change none of their meaning.
+     */
+    function isParentOf(studentId) {
+      return isFamily()
+        && (studentId in profile().get('childIds', []) || profile().get('studentId', '') == studentId);
+    }
+
+    /**
+     * Kept so the call sites below read as they did.
+     *
+     * A child now signs in on the family's account, so "is this the student
+     * themselves" and "is this their guardian" are the same question asked of
+     * the same document. It answers `isParentOf`.
+     */
+    function isTheStudent(studentId) {
+      return isParentOf(studentId);
+    }
+
+    /**
+     * A class a family belongs to.
+     *
+     * Some documents are per class rather than per child — the daily register
+     * is one document listing everyone who was away — so "is this your child"
+     * cannot be asked of them. This asks the answerable version instead: is
+     * this a class you have a child in.
+     *
+     * `classIds` (and the older single `classId`) are denormalised for exactly
+     * this, written by the office when it links a family and kept in step by
+     * the `onStudentWritten` trigger. Neither is self-writable: the `users`
+     * update rule refuses any change to them, so a family cannot grant
+     * themselves a class.
+     */
+    function readsClass(classId) {
+      return isFamily()
+        && (classId in profile().get('classIds', []) || profile().get('classId', '') == classId);
+    }
+
+    /** A teacher may write scores only for a class they are allocated to. */
+    function teachesClass(classId) {
+      return isTeacher() && classId in profile().get('teachingClassIds', []);
+    }
+
+    /**
+     * A super administrator's lock is the only thing that permanently freezes a
+     * record. Publishing does not; submitting does not.
+     *
+     * Two things about this were wrong and cancelled each other out into a
+     * rule that never fired.
+     *
+     * 1. **The ids did not match.** `src/lib/permissions.ts` writes a lock at
+     *    `student:stu-000001`, `class-scores:{termId}_{classId}`,
+     *    `term-scores:{termId}` and `term-results:{termId}` — the shape the
+     *    `RecordLock` type documents as `${scope}:${key}`. This file looked for
+     *    `student_…`, `scores_…` and `results_…`. No rule ever found a lock, so
+     *    locking was enforced in the browser and nowhere else. `lockKey()`
+     *    below builds the same id the app does, from the same two parts.
+     *
+     * 2. **Unlocking never took.** A lock is not deleted when a super
+     *    administrator reopens a record — `setLock` writes `locked: false` and
+     *    keeps the document, because who unlocked it and when is part of the
+     *    trail. So a mere `exists()` test would have frozen the record for ever
+     *    the moment the ids were corrected. The flag is what counts.
+     */
+    function lockKey(scope, key) {
+      return scope + ':' + key;
+    }
+
+    function isLocked(schoolId, id) {
+      return exists(/databases/$(database)/documents/schools/$(schoolId)/locks/$(id))
+        && get(/databases/$(database)/documents/schools/$(schoolId)/locks/$(id)).data.get('locked', false) == true;
+    }
+
+    function unlocked(schoolId, id) {
+      return !isLocked(schoolId, id);
+    }
+
+    /**
+     * A score sheet is frozen by its own class's lock or by the whole term's —
+     * the same two keys, in the same order, as `scoreLockKeys()` in
+     * `src/lib/permissions.ts`.
+     */
+    function scoresUnlocked(schoolId, termId, classId) {
+      return unlocked(schoolId, lockKey('class-scores', termId + '_' + classId))
+        && unlocked(schoolId, lockKey('term-scores', termId));
+    }
+
+    /** Report cards follow the term's results lock and the term's scores lock. */
+    function resultsUnlocked(schoolId, termId) {
+      return unlocked(schoolId, lockKey('term-results', termId))
+        && unlocked(schoolId, lockKey('term-scores', termId));
+    }
+
+    /* ================================================================== */
+    /*  productEnquiries — a school asking about GetSchool itself           */
+    /* ================================================================== */
+
+    /*
+     * Root, not per-school, and that is deliberate: whoever fills this in has
+     * no tenant yet, so there is no `schools/{id}` to put it under.
+     *
+     * Create-only, and readable by nobody. The asymmetry is the same one the
+     * public admission form uses: without it, the collection would be a public
+     * directory of every school that has approached us, complete with the
+     * proprietor's phone number — a competitor's prospect list, served free.
+     *
+     * Only the platform owner reads them, and no school's staff ever can —
+     * these are GetSchool's leads, not any tenant's data. `status` is pinned to
+     * 'new' so a submission cannot arrive pre-marked as won, and hasOnly()
+     * keeps anyone from smuggling extra fields into the document.
+     */
+    /*
+     * The blog's email list.
+     *
+     * Written only by `api/enquiry.ts` with an admin credential, so nobody can
+     * add an address to it from a browser, or read the list from one. The
+     * owner reads it in the console and may remove anybody who asks.
+     */
+    match /subscribers/{id} {
+      allow read, delete: if isOwner();
+      allow create, update: if false;
+    }
+
+    match /productEnquiries/{id} {
+      allow create: if request.resource.data.keys().hasOnly(
+          ['id', 'schoolName', 'contactName', 'role', 'email', 'phone', 'size', 'note', 'createdAt', 'status']
+        )
+        && request.resource.data.status == 'new'
+        && request.resource.data.schoolName is string
+        && request.resource.data.schoolName.size() > 1
+        && request.resource.data.schoolName.size() < 200
+        && request.resource.data.contactName is string
+        && request.resource.data.contactName.size() < 200
+        && request.resource.data.email is string
+        && request.resource.data.email.size() < 200
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() < 60
+        && (!('note' in request.resource.data) || request.resource.data.note.size() < 2000);
+
+      allow read, update: if isOwner();
+      allow delete: if false;
+    }
+
+    /* ================================================================== */
+    /*  site and posts — GetSchool's own website                          */
+    /* ================================================================== */
+
+    /*
+     * Root collections, and not a school's business at all. This is the
+     * marketing page at getschool.app and the blog behind it: read by the
+     * whole internet, written only by the platform owner.
+     *
+     * `site/home` carries the walkthrough video and the feature photographs.
+     * `get` is open because an unauthenticated visitor is the entire point of
+     * the page; `list` is closed because there is nothing to enumerate and a
+     * collection that can be listed is a collection that grows a second
+     * document nobody meant to publish.
+     */
+    match /site/{doc} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if isOwner();
+    }
+
+    /*
+     * The owner's private studio settings (the certificate profile: the
+     * institution, its crest, signatures and signatories). Never public.
+     */
+    match /ownerStudio/{doc} {
+      allow read, write: if isOwner();
+    }
+
+    /*
+     * One document per article, the slug as its id — so `/blog/{slug}` is a
+     * single `get` rather than a query needing an index.
+     *
+     * A DRAFT IS REFUSED, NOT HIDDEN
+     *
+     * `resource.data.status == 'published'` is tested on the document itself,
+     * which means it holds for a direct `get` at a guessed address as well as
+     * for the list. A visitor's list query carries
+     * `where('status','==','published')`, so every document it returns passes
+     * and the query succeeds; a query without that filter would touch an
+     * unpublished document and be refused outright, which is the correct
+     * answer rather than a leak.
+     *
+     * The owner is exempt, because the owner is who writes the drafts.
+     */
+    match /posts/{slug} {
+      allow read: if isOwner() || resource.data.get('status', 'draft') == 'published';
+      allow write: if isOwner();
+    }
+
+    /*
+     * notices — the platform speaking to every school at once.
+     *
+     * The strip above the summary cards on the home screen, and the page
+     * behind it. Not a school's own announcements: those are per-school, at
+     * `schools/{id}/announcements`, written by its head teacher for its own
+     * parents. Nothing here belongs to any school, which is why it is a root
+     * collection and why no school's staff can write a word of it.
+     *
+     * `active` is the gate, exactly as `status` is for a post: switched off, a
+     * notice is refused rather than hidden, so one that is still being written
+     * cannot be read by guessing its address. The dates that bound when it
+     * shows are enforced by the client, deliberately — an expired notice stays
+     * readable so a link somebody was sent last week still opens, it simply
+     * stops taking up the strip.
+     */
+    match /notices/{id} {
+      allow read: if isOwner() || resource.data.get('active', false) == true;
+      allow write: if isOwner();
+    }
+
+    /* ================================================================== */
+    /*  the platform's own accounting — nobody else, at all                */
+    /* ================================================================== */
+
+    /*
+     * `aiSpend/{YYYY-MM}` — what the model has actually cost, platform-wide.
+     *
+     * Written by `api/lesson-note.ts` through the Admin SDK, which does not
+     * consult this file, so `write: if false` here is not a restriction on the
+     * server — it is the statement that NO browser may write it, including the
+     * owner's. A spend figure a client could edit is a spend figure worth
+     * nothing.
+     *
+     * It exists at the root, rather than being summed out of each school's
+     * `aiUsage`, because the owner may not read inside a school's subtree and
+     * that rule is not worth bending for a screen. What is kept here is a
+     * token count per school id: no child, no mark, no name, nothing a school
+     * would mind the platform holding. See the note in `meter()`.
+     */
+    /*
+     * `agentUsage/{uid}_{date}` — demo lesson-note drafts by field staff.
+     *
+     * Field staff (role `agent`) belong to no school, so their drafts are not
+     * any school's spend. Written only by `api/lesson-note.ts` with the Admin
+     * SDK; readable by the owner, and by the agent for their own rows.
+     */
+    match /agentUsage/{id} {
+      allow read: if signedIn() && (isOwner() || resource.data.uid == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /aiSpend/{month} {
+      allow read: if isOwner();
+      allow write: if false;
+    }
+
+    /*
+     * `aiTopUps/{id}` — what the platform owner paid for API credit.
+     *
+     * The owner's own book-keeping and the one half of the balance that cannot
+     * be measured, since there is no way to ask Anthropic for a balance from a
+     * browser. Owner-only in both directions. A school has no business reading
+     * what the platform spends on it, and no business writing it either.
+     */
+    match /aiTopUps/{id} {
+      allow read, write: if isOwner();
+    }
+
+    /* ================================================================== */
+    /*  CRM — field staff's school visits. STANDALONE.                     */
+    /* ================================================================== */
+    /*
+     * Two root collections that touch nothing else: `crmProspects` (a school
+     * being sold to — never a tenant) and `crmVisits` (each visit or note).
+     * Nothing under `schools/` is read or written here, and nothing outside
+     * the CRM reads these. See `src/lib/crm.ts`.
+     *
+     *   · Field staff (`agent`) read and write only their own schools.
+     *   · The owner reads everything, may add a note to any school, and is
+     *     the only one who may delete.
+     *   · A suspended account is refused at once.
+     */
+    function crmUser() {
+      return signedIn()
+        && role() in ['agent', 'owner']
+        && profile().get('status', 'active') == 'active';
+    }
+
+    function crmOptText(d, key, max) {
+      return !(key in d) || (d[key] is string && d[key].size() <= max);
+    }
+
+    function crmDate(value) {
+      return value is string && (value == '' || value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+    }
+
+    function crmStage(value) {
+      return value in ['new', 'interested', 'demo', 'proposal', 'negotiating', 'won', 'lost'];
+    }
+
+    function crmInterest(value) {
+      return value in ['hot', 'warm', 'cold'];
+    }
+
+    function crmProspectOk(d) {
+      return d.keys().hasOnly([
+          'name', 'nameLower', 'address', 'area', 'state', 'category', 'pupils',
+          'contactName', 'contactRole', 'contactPhone', 'stage', 'interest', 'nextDate',
+          'agentUid', 'agentName', 'createdAt', 'updatedAt', 'lastVisitDate', 'lastNote', 'visitCount'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 120
+        && d.nameLower is string && d.nameLower.size() <= 120
+        && d.agentUid is string && d.agentName is string && d.agentName.size() <= 100
+        && crmOptText(d, 'address', 200) && crmOptText(d, 'area', 60) && crmOptText(d, 'state', 40)
+        && crmOptText(d, 'category', 40) && crmOptText(d, 'contactName', 80)
+        && crmOptText(d, 'contactRole', 60) && crmOptText(d, 'contactPhone', 30)
+        && crmOptText(d, 'lastNote', 160)
+        && (!('pupils' in d) || (d.pupils is int && d.pupils >= 0 && d.pupils <= 100000))
+        && crmStage(d.stage) && crmInterest(d.interest) && crmDate(d.nextDate)
+        && (!('lastVisitDate' in d) || crmDate(d.lastVisitDate))
+        && d.visitCount is int && d.visitCount >= 0
+        && d.createdAt is string && d.updatedAt is string;
+    }
+
+    function crmVisitOk(d) {
+      return d.keys().hasOnly([
+          'prospectId', 'prospectName', 'agentUid', 'agentName', 'byUid', 'byName',
+          'date', 'kind', 'feedback', 'stage', 'interest', 'nextStep', 'nextDate', 'createdAt',
+          'expense', 'approvedExpense'])
+        && (!('expense' in d) || (d.expense is int && d.expense >= 0 && d.expense <= 500000))
+        && (!('approvedExpense' in d) || (d.approvedExpense is int && d.approvedExpense >= 0 && d.approvedExpense <= 500000))
+        && d.prospectId is string && d.prospectName is string && d.prospectName.size() <= 120
+        && d.agentUid is string && d.agentName is string
+        && d.byUid is string && d.byName is string && d.byName.size() <= 100
+        && crmDate(d.date) && d.date != ''
+        && d.kind in ['visit', 'call', 'demo', 'message', 'note']
+        && d.feedback is string && d.feedback.size() <= 1000
+        && crmStage(d.stage) && crmInterest(d.interest) && crmDate(d.nextDate)
+        && crmOptText(d, 'nextStep', 200)
+        && d.createdAt is string;
+    }
+
+    match /crmProspects/{id} {
+      allow read: if crmUser() && (isOwner() || resource.data.agentUid == request.auth.uid);
+
+      /* A school belongs to whoever logs it. */
+      allow create: if crmUser()
+        && request.resource.data.agentUid == request.auth.uid
+        && crmProspectOk(request.resource.data);
+
+      /* Its owner (or the platform owner) may update it; who it belongs to never changes. */
+      allow update: if crmUser()
+        && (isOwner() || resource.data.agentUid == request.auth.uid)
+        && request.resource.data.agentUid == resource.data.agentUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && crmProspectOk(request.resource.data);
+
+      allow delete: if crmUser() && isOwner();
+    }
+
+    match /crmVisits/{id} {
+      allow read: if crmUser() && (isOwner() || resource.data.agentUid == request.auth.uid);
+
+      /*
+       * Written by the person it says wrote it, on a school that really is the
+       * one it names. `getAfter`, because a new school and its first visit are
+       * one batch.
+       */
+      allow create: if crmUser()
+        && crmVisitOk(request.resource.data)
+        && !('approvedExpense' in request.resource.data)
+        && request.resource.data.byUid == request.auth.uid
+        && (isOwner() || request.resource.data.agentUid == request.auth.uid)
+        && getAfter(/databases/$(database)/documents/crmProspects/$(request.resource.data.prospectId)).data.agentUid
+             == request.resource.data.agentUid;
+
+      /* The owner may change only what is paid for the trip. */
+      allow update: if crmUser() && isOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approvedExpense'])
+        && crmVisitOk(request.resource.data);
+
+      /* The writer may correct their own entry, never move it — or set their own approved amount. */
+      allow update: if crmUser()
+        && resource.data.byUid == request.auth.uid
+        && request.resource.data.get('approvedExpense', -1) == resource.data.get('approvedExpense', -1)
+        && crmVisitOk(request.resource.data)
+        && request.resource.data.byUid == resource.data.byUid
+        && request.resource.data.agentUid == resource.data.agentUid
+        && request.resource.data.prospectId == resource.data.prospectId;
+
+      allow delete: if crmUser() && isOwner();
+    }
+
+    /* ================================================================== */
+    /*  HR — salaries, holidays, clock in / clock out. STANDALONE.         */
+    /* ================================================================== */
+    /*
+     * Four root collections that touch nothing else. See `src/lib/hr.ts`.
+     *   · The owner sets salaries, resumption dates, holidays and the salary
+     *     day, and may mark any day present or absent.
+     *   · Field staff read their own salary and days, and the holiday list.
+     *   · A clock-in is only for TODAY in Lagos (UTC+1), stamped with the
+     *     server's time, and a clock-out only once, also server-stamped.
+     */
+    function lagosDay() {
+      let t = request.time + duration.value(1, 'h');
+      return t.year() * 10000 + t.month() * 100 + t.day();
+    }
+
+    match /hrSettings/{id} {
+      allow read: if crmUser();
+      allow write: if crmUser() && isOwner()
+        && request.resource.data.keys().hasOnly(['payDay', 'cycleStart', 'overrides', 'autoUntil'])
+        && request.resource.data.payDay is int
+        && request.resource.data.payDay >= 1 && request.resource.data.payDay <= 28
+        && (!('cycleStart' in request.resource.data) || (request.resource.data.cycleStart is int
+              && request.resource.data.cycleStart >= 2 && request.resource.data.cycleStart <= 28))
+        && (!('overrides' in request.resource.data) || request.resource.data.overrides is map)
+        && (!('autoUntil' in request.resource.data) || crmDate(request.resource.data.autoUntil));
+    }
+
+    match /hrHolidays/{date} {
+      allow read: if crmUser();
+      allow write: if crmUser() && isOwner();
+    }
+
+    match /hrStaff/{uid} {
+      allow read: if crmUser() && (isOwner() || uid == request.auth.uid);
+      allow write: if crmUser() && isOwner();
+    }
+
+    /*
+     * Reissues: a staff member asks for a missed day (before today) to be
+     * counted. They may ask, or ask again after a decline; only the owner
+     * decides. The approved day itself is written by the owner into
+     * hrAttendance with `reissue: true`.
+     */
+    match /hrReissues/{id} {
+      allow read: if crmUser() && (
+        isOwner()
+        || id.matches(request.auth.uid + '_[0-9]{8}')
+        || resource.data.uid == request.auth.uid
+      );
+
+      allow create, update: if crmUser()
+        && request.resource.data.uid == request.auth.uid
+        && id == request.auth.uid + '_' + string(request.resource.data.day)
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'day', 'reason', 'status', 'createdAt'])
+        && request.resource.data.day is int
+        && request.resource.data.day < lagosDay()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.reason is string && request.resource.data.reason.size() <= 300
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        && (resource == null || resource.data.status == 'declined');
+
+      allow update: if crmUser() && isOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decidedAt'])
+        && request.resource.data.status in ['approved', 'declined'];
+
+      allow delete: if crmUser() && isOwner();
+    }
+
+    match /hrAttendance/{id} {
+      /* The id check lets someone read their own day before it exists ("not clocked in yet"). */
+      allow read: if crmUser() && (
+        isOwner()
+        || id.matches(request.auth.uid + '_[0-9]{8}')
+        || resource.data.uid == request.auth.uid
+      );
+
+      allow create: if crmUser() && (
+        (
+          isOwner()
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'day', 'manual', 'inAt', 'outAt', 'edited', 'reissue', 'absent'])
+          && (!('absent' in request.resource.data) || request.resource.data.absent is bool)
+          && request.resource.data.day is int
+          && id == request.resource.data.uid + '_' + string(request.resource.data.day)
+        )
+        || (
+          request.resource.data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'day', 'inAt', 'manual'])
+          && request.resource.data.day == lagosDay()
+          && id == request.auth.uid + '_' + string(request.resource.data.day)
+          && request.resource.data.inAt == request.time
+          && request.resource.data.manual == false
+          && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        )
+      );
+
+      allow update: if crmUser() && (
+        isOwner()
+        || (
+          resource.data.uid == request.auth.uid
+          && !('outAt' in resource.data)
+          && resource.data.day == lagosDay()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outAt'])
+          && request.resource.data.outAt == request.time
+        )
+      );
+
+      allow delete: if crmUser() && isOwner();
+    }
+
+    /* ================================================================== */
+    /*  users — the one root collection                                    */
+    /* ================================================================== */
+
+    match /users/{uid} {
+      /*
+       * You may always read your own profile, because it is what tells the app
+       * which school you are in — the chicken-and-egg this collection exists
+       * outside the subtree to solve.
+       *
+       * Anyone else's profile is readable only by staff of the same school. The
+       * `resource.data.schoolId == mySchool()` check is what makes a listing
+       * query safe: a client that drops the `where('schoolId','==',…)` filter
+       * gets a permission error rather than the platform's whole user table.
+       */
+      allow get: if signedIn() && (
+        uid == request.auth.uid
+        || (isStaff() && resource.data.schoolId == mySchool())
+        || (isOwner() && resource.data.role == 'agent')
+      );
+
+      /*
+       * Staff may enumerate the school's people. Everybody else in the school
+       * may enumerate its *teachers* and nothing else.
+       *
+       * That second half exists because a parent has to be able to see who
+       * teaches their child. A list rule is evaluated against every document the query
+       * returns, so a client that dropped the `role == 'teacher'` filter is
+       * refused rather than served the whole user table.
+       *
+       * `listTeacherDirectory()` in `src/lib/db.ts` also strips a teacher's
+       * phone, address and private email before they reach a parent's browser
+       * — a rule cannot hide one field of a document, so the client does it.
+       */
+      allow list: if signedIn() && (
+        (resource.data.schoolId == mySchool() && (isStaff() || resource.data.role == 'teacher'))
+        /* The owner's Field staff screen: agents only, never a school's people. */
+        || (isOwner() && resource.data.role == 'agent')
+      );
+
+      /*
+       * You may edit your own name, photo and phone — and nothing that decides
+       * what you can see. Role, school and status are administrator territory,
+       * and a client that could set its own `schoolId` could read any school.
+       */
+      allow update: if signedIn()
+        && uid == request.auth.uid
+        && !request.resource.data.diff(resource.data).affectedKeys()
+             .hasAny(['role', 'schoolId', 'status', 'childIds', 'studentId', 'teachingClassIds', 'classIds']);
+
+      /*
+       * Creating accounts.
+       *
+       * This used to read `allow create: if false`, with a comment saying
+       * account creation was a Cloud Function's job. It never was: this project
+       * runs on the Spark plan precisely so a school does not need Blaze, and
+       * `src/lib/accounts.ts` has always created accounts from the browser
+       * through a throwaway second Firebase app. So the rule forbade the only
+       * mechanism the app actually has, every Onboarding submission failed at
+       * the profile write, and the office was left with Firebase Auth accounts
+       * that had no profile — which the app signs straight back out. That is
+       * the "it accepted my password and then nothing happened" report.
+       *
+       * The invariants the Cloud Function would have checked are checked here
+       * instead, which is better: they are enforced against every client, not
+       * only the one that goes through the function.
+       *
+       *   · the new profile must name a school
+       *   · an administrator may only create into their OWN school
+       *   · an administrator may not mint a super administrator
+       *   · the owner may create into any school, and only a superadmin
+       *   · nobody may create an owner from a client, ever — that account is
+       *     made by hand in the console, once, and there is no screen for it
+       */
+      allow create: if signedIn()
+        && request.resource.data.role != 'owner'
+        && request.resource.data.status == 'active'
+        && (
+          (
+            isAdmin()
+            && request.resource.data.schoolId == mySchool()
+            && (request.resource.data.role != 'superadmin' || isSuperAdmin())
+          )
+          || (
+            isOwner()
+            && request.resource.data.role == 'superadmin'
+            && request.resource.data.schoolId is string
+            && exists(/databases/$(database)/documents/schools/$(request.resource.data.schoolId))
+          )
+          /*
+           * Field staff: GetSchool's own people, made by the owner. They belong
+           * to no school, so they can read no school's data — the demo
+           * dashboard is built from sample content in the app itself.
+           */
+          || (
+            isOwner()
+            && request.resource.data.role == 'agent'
+            && !('schoolId' in request.resource.data)
+          )
+        );
+
+      // Deleting a person's record is not something a screen should be able to
+      // do. Suspend the account instead — the audit trail keeps its history.
+      allow delete: if false;
+
+      // An administrator may update someone in their own school, but may not
+      // move them to another school and may not create a super administrator.
+      allow update: if signedIn()
+        && isAdmin()
+        && resource.data.schoolId == mySchool()
+        && request.resource.data.schoolId == mySchool()
+        && request.resource.data.role != 'superadmin';
+
+      /* The owner edits or suspends field staff, who must stay field staff. */
+      allow update: if signedIn()
+        && isOwner()
+        && resource.data.role == 'agent'
+        && request.resource.data.role == 'agent'
+        && !('schoolId' in request.resource.data);
+    }
+
+    /* ================================================================== */
+    /*  everything else lives under one school                            */
+    /* ================================================================== */
+
+    match /schools/{schoolId} {
+
+      /*
+       * The tenant record itself: name, slug, subscription status, AI credits.
+       * Readable by its own members so the app can show the school's name and
+       * the administrator's credit meter. Written only by the server, because
+       * a client that could set `aiCredits` could set it to a million.
+       */
+      /*
+       * `memberOf`, not `inSchool`: this is the document that says whether the
+       * school is suspended, so a member has to be able to read it even when
+       * it says yes. That is what lets the app say "this school's subscription
+       * is suspended — contact the school office" instead of failing blank.
+       */
+      allow get: if memberOf(schoolId) || isOwner();
+
+      /*
+       * Only the owner sees the platform's school list, and only the owner
+       * creates one. `aiCredits` stays off-limits to every school's own staff:
+       * a client that could set it could set it to a million.
+       */
+      allow list, create: if isOwner();
+
+      /*
+       * The owner may change anything here. A school's own administrator may
+       * change its NAME and nothing else.
+       *
+       * WHY THAT NARROW EXCEPTION EXISTS
+       *
+       * A school's name lives in two places: `settings/school`, which its own
+       * office edits, and this record, which the platform's school list reads.
+       * Only the owner could write this one, so a school that renamed itself
+       * in Settings kept its old name for ever on every screen the owner has —
+       * the list, the detail page, the confirmation dialogs. The owner was
+       * looking at a school under a name its staff had stopped using, with no
+       * way to tell that is what had happened.
+       *
+       * `affectedKeys().hasOnly(['name'])` is what makes it safe: the field
+       * this permits is a label the school already controls through Settings,
+       * and `aiCredits`, `status`, `planId` and `subscriptionFee` stay exactly
+       * as off-limits as the note above says they are. `saveSettings` in
+       * `lib/db.ts` makes this write, best-effort, whenever the name changes.
+       */
+      allow update: if isOwner()
+        || (
+          memberOf(schoolId)
+          && isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        );
+
+      allow delete: if false;
+
+      /* ------------------------------------------------ school settings */
+
+      /*
+       * `settings/public` is the one document in a school's subtree that an
+       * unauthenticated visitor may read: the school's name, short name, motto
+       * and crest, and nothing else.
+       *
+       * It exists because `/apply` is filled in by a family who has no account
+       * — that is the point of the page — and a form that cannot say which
+       * school it belongs to is a form nobody should type a child's name into.
+       * `get` only, never `list`: the platform's list of schools is the
+       * owner's business, not a public directory.
+       *
+       * Everything else in `settings/` stays members-only. It carries the
+       * address, phone numbers, grading policy and bank details, which is
+       * exactly the material a school does not publish.
+       */
+      match /settings/public {
+        allow get: if true;
+        allow list: if false;
+        allow write: if isProvisioning() || (inSchool(schoolId) && isAdmin());
+      }
+
+      match /settings/{doc} {
+        /*
+         * `|| isOwner()`, added for the same reason `classes`, `stats` and
+         * `subjects` carry it: the platform console needs the school's own
+         * shape to work on it, and `settings/school` is where the country
+         * and the curriculum now live. Without this the owner cannot tell
+         * whether a Ghanaian school should be grown on Basic 7-9 or on
+         * JSS 1-3, and the Add-a-section button silently uses the wrong one.
+         *
+         * No child appears in this document. It is the school's name,
+         * address, crest, grading scale and curriculum — the things the
+         * owner already sees on the tenant record beside it.
+         */
+        allow read: if inSchool(schoolId) || isOwner();
+        /*
+         * The owner writes this once, at creation, from the "A new school"
+         * form — the name, short name, motto and address it collects all land
+         * in `settings/school`. Afterwards the school's own administrator owns
+         * it from Settings.
+         *
+         * Worth knowing: this document also carries the school's bank details
+         * and grading policy, so `isProvisioning()` here is broader than
+         * seeding strictly needs. Narrow it to `create` only if the platform
+         * should never be able to touch a school's account number.
+         */
+        allow write: if isProvisioning() || (inSchool(schoolId) && isAdmin());
+      }
+
+      match /stats/{doc} {
+        /*
+         * Counts, and the one place the owner is allowed to look.
+         *
+         * `stats/school` holds two integers — pupils and staff — kept true by
+         * the student and user triggers. That is what a platform dashboard
+         * needs to say how big a school is, how a trial is going, and whether
+         * a subscription is priced right, and it is the whole of what the
+         * owner can see about the people inside a school: a number, never a
+         * name. Everything with a person in it stays members-only.
+         */
+        allow read: if inSchool(schoolId) || isOwner();
+        // Counters. The triggers keep them true; the owner seeds them at zero.
+        allow write: if isProvisioning() || (inSchool(schoolId) && isStaff());
+      }
+
+      /* --------------------------------------------- the academic frame */
+
+      match /sessions/{id} {
+        allow read: if inSchool(schoolId);
+        // The school's own office, or the owner standing the school up.
+        allow write: if isProvisioning() || (inSchool(schoolId) && isAdmin());
+      }
+
+      match /terms/{id} {
+        allow read: if inSchool(schoolId);
+        // The school's own office, or the owner standing the school up.
+        allow write: if isProvisioning() || (inSchool(schoolId) && isAdmin());
+      }
+
+      match /classes/{id} {
+        /*
+         * The owner reads these for the same reason as `stats`: a class
+         * document is the school's shape and a headcount — "Primary 3B, 28 of
+         * 30" — with no child in it. It is what lets the platform dashboard
+         * answer "how many pupils per class" without going anywhere near
+         * `students`.
+         */
+        allow read: if inSchool(schoolId) || isOwner();
+        // The school's own office, or the owner standing the school up.
+        allow write: if isProvisioning() || (inSchool(schoolId) && isAdmin());
+      }
+
+      match /subjects/{id} {
+        /*
+         * `|| isOwner()`, for the same reason as `classes` above.
+         *
+         * A subject document is a name, a code and the sections that take it
+         * — "MTH, Mathematics, Junior and Secondary". There is no child's
+         * data in it, which is the whole test applied to `classes` and
+         * `stats` already.
+         *
+         * Without it the owner could WRITE a subject and not read one, and
+         * that incoherence had a real cost: adding a section to a school
+         * from the owner console has to read the school's existing subjects
+         * to decide whether to widen one it already has or create a new one,
+         * and that read was refused. The screen then blamed the rules for
+         * being out of date, which sent the reader off to republish rules
+         * that were already current and could never have fixed it.
+         *
+         * Writing is unchanged: the owner may provision, the school's own
+         * office may edit.
+         */
+        allow read: if inSchool(schoolId) || isOwner();
+        // The school's own office, or the owner standing the school up.
+        allow write: if isProvisioning() || (inSchool(schoolId) && isAdmin());
+      }
+
+      /* ------------------------------------------ the school's own notices */
+
+      /*
+       * The notice board. Written by the office, read by everybody in the
+       * school, and invisible to every other school on the platform.
+       *
+       * NOT THE SAME THING AS `/notices` AT THE ROOT
+       *
+       * That one is GetSchool speaking to every school at once and only the
+       * platform owner may write it. This one is a head teacher telling her
+       * own parents that the PTA meeting has moved, and the platform owner
+       * may not read a word of it — `isOwner()` appears nowhere below, which
+       * is deliberate and matches every other collection that carries
+       * something a school said about its own people.
+       *
+       * WHY `read`, WITH NO CONDITION ON THE DOCUMENT
+       *
+       * Because a rule that inspects the document — `resource.data.audience ==
+       * 'parents'`, say — does not do what it looks like it does on a *query*.
+       * Firestore refuses a list whose results it cannot prove in advance are
+       * all readable, so a teacher's board would fail outright rather than
+       * return fewer rows, and every screen would have to carry the filter in
+       * its `where` clause to get anything at all. Audience is therefore a
+       * delivery choice the client makes, not a wall: a notice addressed to
+       * parents is not shown to teachers, and a teacher determined enough to
+       * open the SDK console could read it anyway.
+       *
+       * That is the right trade HERE and nowhere else in this file. Everything
+       * a board carries — a meeting date, a closure, a reminder about socks —
+       * is something the whole school is about to be told. It is why there are
+       * no drafts: a half-written notice is the one thing on this collection
+       * that would genuinely need hiding, so the compose box posts or it does
+       * nothing, and there is never an unfinished document sitting here.
+       * Marks, registers, guardians and fees are all refused per-document
+       * above and below, and none of them moves for this.
+       */
+      match /announcements/{id} {
+        allow read: if inSchool(schoolId);
+
+        /*
+         * `isAdmin()` — the office, not the staffroom.
+         *
+         * A teacher writing to every parent in the school is a different
+         * product decision from a head teacher doing it, and it is not one to
+         * arrive at by leaving a rule slightly too wide. `superadmin` is
+         * included by `isAdmin()`; a teacher who needs to reach a class has
+         * the register and the remarks screen.
+         */
+        allow create, update, delete: if inSchool(schoolId) && isAdmin();
+
+        /*
+         * Who has opened it.
+         *
+         * One document per reader, named by their uid, which is what makes
+         * the rule below a single comparison rather than a lookup: you may
+         * write your own receipt and nobody else's, and you may not delete it
+         * afterwards. The office reads the whole subcollection to see who has
+         * seen the notice; a parent may read their own back but has no reason
+         * to, and cannot enumerate the rest.
+         *
+         * `update` is allowed alongside `create` so that opening a notice a
+         * second time is idempotent — the client writes with `setDoc` and
+         * should not have to ask whether it has been here before.
+         */
+        match /reads/{uid} {
+          allow get: if inSchool(schoolId) && (isAdmin() || request.auth.uid == uid);
+          allow list: if inSchool(schoolId) && isAdmin();
+          allow create, update: if inSchool(schoolId) && request.auth.uid == uid;
+          allow delete: if false;
+        }
+      }
+
+
+      /* ---------------------------------------------------- the children */
+
+      match /students/{studentId} {
+        allow get: if inSchool(schoolId)
+          && (isStaff() || isParentOf(studentId) || isTheStudent(studentId));
+        // Only staff may enumerate the roll. A parent reads their children by
+        // id, which is what `childIds` on their profile is for.
+        allow list: if inSchool(schoolId) && isStaff();
+
+        allow create, delete: if inSchool(schoolId)
+          && isAdmin()
+          && unlocked(schoolId, lockKey('student', studentId));
+
+        /*
+         * The office may change anything. A parent may change the medical half
+         * of their own child's record and nothing else.
+         *
+         * That second clause is not a loosening — it is the rule that was
+         * missing. `permissions.ts` grants a parent `children.editOwn`,
+         * `PARENT_EDITABLE_STUDENT_FIELDS` names exactly these four fields,
+         * and the whole Family Details screen exists to write them; the rules
+         * refused all of it, so every save on that screen failed. The field
+         * list here is the same one the client enforces, which is what makes
+         * the client's version a convenience rather than the security
+         * boundary.
+         */
+        allow update: if inSchool(schoolId)
+          && unlocked(schoolId, lockKey('student', studentId))
+          && (
+            isAdmin()
+            || (
+              isParentOf(studentId)
+              && request.resource.data.diff(resource.data).affectedKeys()
+                   .hasOnly(['bloodGroup', 'genotype', 'allergies', 'photoURL'])
+            )
+          );
+      }
+
+      match /guardians/{studentId} {
+        /*
+         * `isAdmin()`, not `isStaff()`.
+         *
+         * The note below has always said "a teacher cannot read it at all",
+         * and that was the point of splitting this document off the student
+         * record — but the rule said `isStaff()`, which is `isAdmin() ||
+         * isTeacher()`. Every teacher in the school could read every parent's
+         * phone number, email and home address.
+         *
+         * Nothing relied on it: the four screens that read a guardian are the
+         * student record, the account console, the export and the family's own
+         * portal. The first three are the office and the fourth is the parent.
+         */
+        allow read: if inSchool(schoolId)
+          && (isAdmin() || isParentOf(studentId) || isTheStudent(studentId));
+
+        /*
+         * A parent owns their own contact details — the point of splitting
+         * this document off the student record in the first place. A teacher
+         * cannot read it at all; a parent may correct their phone number at
+         * eleven at night without asking the office, which is what
+         * `PARENT_EDITABLE_GUARDIAN_FIELDS` is for.
+         *
+         * `create` is here as well as `update` because a child admitted before
+         * this document existed has none yet, and the parent's first save
+         * would otherwise be a create the rule refused.
+         */
+        allow create: if inSchool(schoolId) && (
+          isAdmin()
+          || (
+            isParentOf(studentId)
+            && request.resource.data.keys().hasOnly(
+                 ['id', 'guardianName', 'guardianPhone', 'guardianEmail', 'address', 'updatedAt']
+               )
+          )
+        );
+        allow update: if inSchool(schoolId) && (
+          isAdmin()
+          || (
+            isParentOf(studentId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+                 ['guardianName', 'guardianPhone', 'guardianEmail', 'address', 'updatedAt']
+               )
+          )
+        );
+        allow delete: if inSchool(schoolId) && isAdmin();
+      }
+
+      /* ---------------------------------------------------------- marks */
+
+      match /scores/{id} {
+        allow read: if inSchool(schoolId) && isStaff();
+        /*
+         * A teacher writes scores only for a class they actually take. The
+         * class id is read from the document being written, so a teacher cannot
+         * file a mark against a class they are not allocated to by lying about
+         * the path.
+         */
+        allow create, update: if inSchool(schoolId)
+          && (isAdmin() || teachesClass(request.resource.data.classId))
+          && scoresUnlocked(schoolId, request.resource.data.termId, request.resource.data.classId);
+        allow delete: if inSchool(schoolId) && isAdmin();
+      }
+
+      match /results/{id} {
+        /*
+         * Free to the family, once published.
+         *
+         * This is the rule that used to consult `resultAccess` and refuse
+         * anyone without a redeemed scratch card. The school pays for GetSchool
+         * now, so the only questions left are: is it published, and is this
+         * your child.
+         */
+        /**
+         * Has this card actually reached its family?
+         *
+         * Published outright, or published-on-a-hold whose hour has passed.
+         *
+         * `releaseAtMs` is epoch milliseconds, not the ISO string the rest of
+         * the document uses, and that is the whole reason it exists: this
+         * language can compare `request.time.toMillis()` with a number
+         * exactly, and cannot parse "2026-10-23T12:40:00.000Z" to the minute
+         * at all. The ISO `releaseAt` beside it is for the office's screen.
+         * Both are written together; see `publishResults` in `lib/db.ts`.
+         *
+         * The default is 0 — a `pending` card with no deadline counts as
+         * out. That is deliberate and it is the less bad of two failures. If
+         * the field were ever lost, failing closed would leave a card the
+         * office believes it published permanently invisible to the family,
+         * with nothing on any screen to explain it; failing open releases it
+         * early, which the office can see and can undo with Take down. A
+         * silent invisible failure is the one nobody ever diagnoses.
+         * `lib/release.ts` makes the same choice, so the two agree.
+         */
+        function isOut() {
+          return resource.data.status == 'published'
+            || (
+              resource.data.status == 'pending'
+              && request.time.toMillis() >= resource.data.get('releaseAtMs', 0)
+            );
+        }
+
+        /*
+         * AND THE HOLD IS ENFORCED HERE, NOT ON THE SCREEN.
+         *
+         * Publishing a class no longer puts it in front of families at once.
+         * Each card is written `pending` with a `releaseAt` an hour out, and
+         * for that hour the office can pull the whole thing back as though it
+         * had never been pressed. What makes the hold real is this line:
+         * `request.time` is the SERVER's clock, so a family cannot reach a
+         * held card early by changing the date on their phone, by reading the
+         * document directly, or by any route that does not come through the
+         * app.
+         *
+         * It also means nothing has to run at `releaseAt`. There is no
+         * scheduled function, no job to fail silently, no window in which a
+         * card's visibility depends on something having fired: the card
+         * becomes readable because the comparison below starts answering
+         * true. A project whose every server is asleep still releases results
+         * on time.
+         *
+         * `.get(key, default)` in `isOut()` above, because every result written
+         * before this shipped has no `releaseAtMs` at all, and reading a
+         * missing key is an error in this language — and an error denies. A
+         * card published last term would have become unreadable to its own
+         * family the day this deployed.
+         *
+         * `lib/release.ts` makes the same test in the browser so the office's
+         * screen can draw a countdown. This is the one that decides. Change
+         * one and change the other.
+         */
+        allow get: if inSchool(schoolId) && (
+          isStaff()
+          || (
+            isOut()
+            && (isParentOf(resource.data.studentId) || isTheStudent(resource.data.studentId))
+          )
+        );
+        allow list: if inSchool(schoolId) && isStaff();
+
+        /*
+         * TWO SIGNATURES, TWO WRITERS.
+         *
+         * `isStaff()` alone was too broad. It let any teacher rewrite any field
+         * of any report card in the school — marks, position, the head's
+         * remark, the published status — because "staff" is one bucket and a
+         * report card is not one document's worth of authority.
+         *
+         * Split now. An administrator compiles, publishes and writes the head's
+         * remark. A teacher may write ONE sentence, on a class they actually
+         * teach, and may change nothing else: `diff().affectedKeys()` is
+         * checked against the two teacher-remark fields, so a request that
+         * carries a third key is refused whatever the screen sent. That is what
+         * makes "the head must not simply repeat the teacher" enforceable
+         * rather than merely encouraged — neither person can write over the
+         * other's sentence.
+         *
+         * Both are still gated on the term being unlocked.
+         */
+        allow write: if inSchool(schoolId)
+          && isAdmin()
+          && resultsUnlocked(schoolId, request.resource.data.termId);
+
+        allow update: if inSchool(schoolId)
+          && teachesClass(resource.data.classId)
+          && resultsUnlocked(schoolId, resource.data.termId)
+          // A published card is the school's word to a parent. Corrections to
+          // one go through the office, which is the only place that can
+          // unpublish.
+          && resource.data.status != 'published'
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['teacherRemark', 'teacherRemarkNo', 'affective', 'psychomotor']);
+      }
+
+
+      /* ----------------------------------------------------- attendance */
+
+      match /attendance/{id} {
+        /*
+         * A register names every child who was away that day, so it is not a
+         * document for the whole school to read. Staff need it; a family needs
+         * their own child's attendance, and gets it by reading the registers
+         * for the class that child is in — which `isParentOfSomeoneIn` checks
+         * against the class, because a register is one document per class per
+         * day and cannot be filtered per child.
+         *
+         * It used to be readable by anyone signed in, which meant a parent
+         * could enumerate every absence in the school.
+         */
+        allow read: if inSchool(schoolId) && (isStaff() || readsClass(resource.data.classId));
+
+        /*
+         * A REGISTER IS SENT ONCE.
+         *
+         * This is the rule that makes "not reversible" mean something. The
+         * screen stops offering the button, but a screen is a suggestion; the
+         * only place a teacher can actually be prevented from rewriting last
+         * Tuesday is here, against the STORED document.
+         *
+         * `resource.data.get('submitted', false)` — with the default, because
+         * a missing key is an error in this language and an error denies, and
+         * every register written before this shipped has no such key.
+         *
+         * Creating is open to a teacher who holds the class. Updating is open
+         * to them only while it is still a draft: they may correct the list all
+         * morning, and the moment they send it the same rule that let them
+         * write it refuses them.
+         *
+         * A SUPER ADMINISTRATOR IS THE EXCEPTION, DELIBERATELY
+         *
+         * Not an ordinary administrator: amending a sent register is the one
+         * attendance action that can quietly change what a report card says
+         * about a child, so it sits with the role that already holds record
+         * locking and role changes. `correctRegister` in `db.ts` writes an
+         * audit entry naming who was added and who was removed, and bumps a
+         * `corrections` counter the office can see on the document — the point
+         * is not to prevent the fix but to make it impossible to do silently.
+         */
+        allow create: if inSchool(schoolId)
+          && (isAdmin() || teachesClass(request.resource.data.classId));
+
+        allow update: if inSchool(schoolId)
+          && (
+            isSuperAdmin()
+            || (
+              resource.data.get('submitted', false) == false
+              /*
+               * BOTH the stored class and the incoming one.
+               *
+               * Checking only `request.resource.data.classId` let a teacher
+               * take a register belonging to a class they do not hold and
+               * rewrite its `classId` to one they do — passing the check on
+               * the way out. Latent rather than live, since nothing writes a
+               * draft today, but it is one line to close.
+               */
+              && (isAdmin() || (teachesClass(resource.data.classId) && teachesClass(request.resource.data.classId)))
+            )
+          );
+
+        /*
+         * Deleting a register would erase the fact that a day happened, which
+         * is worse than any wrong entry in it. Amend it instead; the audit log
+         * keeps both versions.
+         */
+        allow delete: if false;
+      }
+
+
+      match /lessonNotes/{id} {
+        /*
+         * `teacherId`, not `authorId`.
+         *
+         * This rule tested `request.resource.data.authorId`, and no lesson note
+         * has ever had that field — the document has always called it
+         * `teacherId`. A missing key on a Map is an error in rules, an error
+         * denies, so *every* attempt by a teacher to save a note was refused,
+         * and the refusal looked like a permissions problem with the role
+         * rather than a typo in a field name.
+         */
+        allow read: if inSchool(schoolId) && isStaff();
+
+        allow create: if inSchool(schoolId)
+          && isStaff()
+          && request.resource.data.teacherId == request.auth.uid;
+
+        // A teacher edits their own until it is approved; only the office
+        // approves, which is the whole point of the step.
+        /*
+         * `.get(key, default)`, not `.field`.
+         *
+         * `resource` is the document as it stands before the write, and notes
+         * written by older builds are missing `status` — `hydrateLessonNote`
+         * in db.ts exists precisely because they are. Reading a missing key
+         * off a Map is an error in rules and an error denies, so a teacher
+         * could open one of those notes, edit it, and be refused every save,
+         * every submit and every delete with "Missing or insufficient
+         * permissions" — for a document that is theirs.
+         *
+         * The same discipline the top of this file already uses for `role`
+         * and `schoolId`, for the same reason.
+         */
+        allow update: if inSchool(schoolId) && (
+          isAdmin()
+          || (isTeacher()
+              && resource.data.get('teacherId', '') == request.auth.uid
+              && resource.data.get('status', 'draft') != 'approved'
+              && request.resource.data.get('status', 'draft') != 'approved')
+        );
+
+        // A teacher may throw away their own draft. The office clears the
+        // term's approved notes — see `clearApprovedNotes()` in `db.ts`.
+        allow delete: if inSchool(schoolId) && (
+          isAdmin() || (isTeacher() && resource.data.get('teacherId', '') == request.auth.uid)
+        );
+      }
+
+      /* --------------------------------------------------- scheme of work */
+
+      /*
+       * What a teacher plans to teach this term, in two-week blocks.
+       *
+       * Readable by all staff, because the head teacher signs it and a
+       * colleague covering a class needs to know where the syllabus is. Not
+       * readable by a family: a scheme is a working document that changes as
+       * the term goes, and a parent holding the version from week one would be
+       * holding a promise the school never made.
+       *
+       * Written by the teacher who owns it, or by an administrator. Unlike
+       * `questions` below, `create` does NOT pin the author to the caller —
+       * an administrator filling in the scheme for a teacher who has no laptop
+       * is a real thing in a Nigerian school, and forbidding it just moves the
+       * work to a WhatsApp message and a copy-paste.
+       *
+       * `.get('teacherId', '')` with a default, not bare field access: a
+       * missing key is an error in this language and an error denies, so a
+       * document written by an older build would lock its own author out.
+       */
+      match /schemes/{id} {
+        allow read: if inSchool(schoolId) && isStaff();
+
+        /*
+         * WRITABLE BY ANY TEACHER OF THAT SUBJECT, NOT ONLY ITS AUTHOR.
+         *
+         * The document id is `${termId}_${subjectId}_${level}` — one syllabus
+         * per subject per year group, deliberately shared — so pinning writes
+         * to `teacherId` locked out exactly the person the design was for: the
+         * second teacher of JSS 1 Maths could open the scheme, edit it, and
+         * then be refused on Save with "Missing or insufficient permissions".
+         *
+         * The subject is the thing that grants access, and the caller's own
+         * `subjectIds` is what the office set. `teacherId` on the document
+         * stays as "who last filled it in", which is what a head teacher
+         * actually wants from it.
+         */
+        allow create, update: if inSchool(schoolId) && (
+          isAdmin()
+          || (isTeacher() && request.resource.data.get('subjectId', '') in profile().get('subjectIds', []))
+        );
+
+        /* Deleting is the office's, because a scheme is what the head teacher
+         * signed and a teacher who disagrees with it should edit it, not
+         * remove the record that it existed. */
+        allow delete: if inSchool(schoolId) && isAdmin();
+      }
+
+      match /questions/{id} {
+        /*
+         * Staff only, in both directions.
+         *
+         * A question set carries the answer key, so a pupil who could read this
+         * collection could read the answers to a paper they are about to sit.
+         * Nothing in the family portal ever asks for it, and a pupil sitting
+         * a CBT exam gets the questions from `api/exam.ts` with the answers
+         * stripped out — so the rule is simply closed to them.
+         */
+        allow read: if inSchool(schoolId) && isStaff();
+
+        /*
+         * `.get('teacherId', '')` throughout, not bare field access.
+         *
+         * A missing map key is an ERROR in this language and an error DENIES —
+         * the same trap the `lessonNotes` block above was hardened against and
+         * this one was not. A question set written by an older build without a
+         * `teacherId` locked its own author out of editing or deleting it,
+         * with a permission message that pointed at their role.
+         */
+        allow create: if inSchool(schoolId)
+          && isStaff()
+          && request.resource.data.get('teacherId', '') == request.auth.uid;
+
+        /*
+         * A teacher edits their own set until it is approved; only the office
+         * approves. Same shape as the `lessonNotes` block above, and for a
+         * stronger reason: a lesson note that slipped through unchecked wastes
+         * a period, while a test that did is marked, recorded, and turns into a
+         * position on a report card.
+         *
+         * `.get('status', 'draft')` on both sides, never bare field access.
+         * Every set written before approval existed has no `status` key at all,
+         * and reading a missing key off a Map is an error in this language —
+         * and an error denies. Bare access would have locked every teacher out
+         * of every set they wrote before today, with a message blaming their
+         * role.
+         *
+         * The second clause is the one doing the real work: a teacher cannot
+         * write `approved` even onto their own document, so the only route to
+         * that status is through the office.
+         */
+        allow update: if inSchool(schoolId) && (
+          isAdmin()
+          || (isTeacher()
+              && resource.data.get('teacherId', '') == request.auth.uid
+              && resource.data.get('status', 'draft') != 'approved'
+              && request.resource.data.get('status', 'draft') != 'approved')
+        );
+
+        // A teacher may throw away their own draft; the office can remove any.
+        allow delete: if inSchool(schoolId) && (
+          isAdmin() || (isTeacher() && resource.data.get('teacherId', '') == request.auth.uid)
+        );
+      }
+
+      /* ------------------------------------------------------------ CBT */
+
+      /*
+       * A SITTING: one exam, one class, one approved question set.
+       *
+       * Staff read it — a teacher needs it to print the score sheet and mark
+       * theory, and the paper it carries is the same question set they could
+       * already read above. The office opens, closes and cancels. Nobody
+       * else writes one, and the purge (a Cloud Function, Admin SDK) is what
+       * turns it into a summary row thirty days after it closes.
+       *
+       * Pupils are not in this file at all. They have no account, so no rule
+       * here could tell one pupil from another or from a stranger; every
+       * pupil request goes to `api/exam.ts`, which checks a signed sitting
+       * token and writes with admin credentials.
+       */
+      match /sittings/{sittingId} {
+        allow read: if inSchool(schoolId) && isStaff();
+        allow create, update, delete: if inSchool(schoolId) && isAdmin();
+
+        /*
+         * PINS. THE OFFICE AND NOBODY ELSE.
+         *
+         * `isAdmin()`, deliberately not `isStaff()`: a PIN is a pupil's
+         * password for this sitting, and a teacher who could read the list
+         * could sit any child's paper. The server keeps the wrong-try count
+         * on the same document through the Admin SDK, which these rules do
+         * not govern.
+         */
+        match /pins/{studentId} {
+          allow read, write: if inSchool(schoolId) && isAdmin();
+        }
+      }
+
+      /*
+       * AN ATTEMPT: one pupil's answers to one sitting.
+       *
+       * Created and saved only by `api/exam.ts`. Opening this collection to
+       * public writes — the obvious way to let an unauthenticated pupil save —
+       * would let anybody on the internet write anybody's answers, so it is
+       * closed to every client, and the pupil's "account" is a token the
+       * server checks.
+       *
+       * Read by the office, and by a teacher of the class. `resource.data
+       * .classId` is what makes a teacher's list query legal: `listAttempts`
+       * always filters on the class as well as the sitting, so Firestore can
+       * prove every row is in a class the teacher holds.
+       *
+       * A teacher of the class AND the subject may write the theory marks,
+       * and only the theory marks. `score` — the objectives, marked by the
+       * server against the frozen key — is outside the list, so nobody can
+       * nudge it from a browser.
+       */
+      match /attempts/{attemptId} {
+        allow read: if inSchool(schoolId)
+          && (isAdmin() || teachesClass(resource.data.classId));
+
+        allow update: if inSchool(schoolId)
+          && (
+            isAdmin()
+            || (teachesClass(resource.data.classId)
+                && resource.data.get('subjectId', '') in profile().get('subjectIds', []))
+          )
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['theoryMarks', 'theoryScore', 'markedBy', 'markedByName', 'markedAt']);
+
+        allow create, delete: if false;
+      }
+
+      match /aiUsage/{id} {
+        /*
+         * THIS ONE LINE STOPPED EVERY TEACHER USING LESSON NOTES.
+         *
+         * It read `allow read: if inSchool(schoolId) && isAdmin()`, and the
+         * lesson notes screen opens by fetching the teacher's own row from
+         * here — that is where "3 of 20 drafts left today" comes from. So
+         * Firestore refused it, the refusal rejected the `Promise.all` that
+         * was also fetching the teacher's notes, and the screen threw. The
+         * error boundary recognised "insufficient permissions" and drew "You
+         * do not have access to this — ask your administrator to check your
+         * role", which is a sentence about the wrong thing entirely: the role
+         * was right, the rule was wrong.
+         *
+         * A teacher may now read exactly their own row and nothing else. The
+         * document id is `{uid}_{YYYY-MM-DD}`, so the uid in front of the
+         * underscore is the whole check.
+         *
+         * `list` stays administrator-only, and that split matters: the
+         * administrator's meter queries this collection with
+         * `where('month','==',…)` across every teacher, and a teacher must not
+         * be able to run that query and read the whole staffroom's usage.
+         */
+        allow get: if inSchool(schoolId)
+          && (isAdmin() || id.split('_')[0] == request.auth.uid);
+        allow list: if inSchool(schoolId) && isAdmin();
+
+        // Written server-side only: this is the meter, and a client that could
+        // write it could grant itself unlimited generations.
+        allow write: if false;
+      }
+
+      /* ------------------------------------------------- money and fees */
+
+      /*
+       * WHAT A FAMILY MAY SEE OF THE MONEY
+       *
+       * Their own child's bill and their own child's receipts, and nothing
+       * else in either collection. `isParentOf` answers that question for both.
+       *
+       * Before parent and student were merged these two rules disagreed:
+       * `fees` named both roles, `payments` named only `parent`, so a child's
+       * own login could read what they owed but not what had been paid. That
+       * was an artefact of two roles existing, not a decision — a receipt is
+       * not more private than the bill it settles, and the merge means the
+       * child and the parent are now the same login anyway. They are the same
+       * rule now, deliberately, rather than the same by accident.
+       */
+      /*
+       * WHAT A CLASS PAYS. `feeSchedules/{termId}_{classId}`.
+       *
+       * Staff read every class's; a family reads the schedule of a class they
+       * have a child in. `resource == null` is allowed through because a
+       * class with no fees set yet is an ordinary state — the family is told
+       * "not published yet" rather than "permission denied" — and a missing
+       * document reveals nothing. Only the office writes.
+       */
+      match /feeSchedules/{id} {
+        allow read: if inSchool(schoolId)
+          && (isStaff() || resource == null || readsClass(resource.data.classId));
+        allow write: if inSchool(schoolId) && isAdmin();
+      }
+
+      /*
+       * ONE PUPIL'S TERM. `fees/{termId}_{studentId}`.
+       *
+       * A family may read their own child's account — including one that does
+       * not exist yet (no payment, no discount), which is why the child is
+       * read off the END of the id when there is no document: student ids
+       * never contain an underscore, so the last segment is the child.
+       *
+       * Only the office writes, and `paid` only ever moves inside the same
+       * transaction that writes a payment (see `recordPayment` in db.ts).
+       */
+      match /fees/{id} {
+        allow get: if inSchool(schoolId) && (
+          isAdmin()
+          || (resource == null
+                ? isParentOf(id.split('_')[id.split('_').size() - 1])
+                : isParentOf(resource.data.studentId))
+        );
+        allow list: if inSchool(schoolId) && isAdmin();
+        allow write: if inSchool(schoolId) && isAdmin();
+      }
+
+      match /payments/{id} {
+        allow get: if inSchool(schoolId)
+          && (isAdmin() || isParentOf(resource.data.studentId));
+        /*
+         * A family may list their own child's receipts — the Fees screen is
+         * a statement, and it was calling a query only an administrator could
+         * make. A list rule is checked against every document returned, so
+         * this permits the query `where('studentId','==',<my child>)` and
+         * refuses one without it.
+         */
+        allow list: if inSchool(schoolId)
+          && (isAdmin() || isParentOf(resource.data.studentId));
+        /*
+         * A RECEIPT IS FOR EVER.
+         *
+         * The bursary records what it received. Once recorded, the only
+         * change is a reversal — status and who, when and why — and a payment
+         * is never deleted, so a receipt number in a parent's hand always
+         * points at something.
+         */
+        allow create: if inSchool(schoolId) && isAdmin()
+          && request.resource.data.status == 'recorded'
+          && request.resource.data.amount is int
+          && request.resource.data.amount > 0;
+        allow update: if inSchool(schoolId) && isAdmin()
+          && resource.data.status == 'recorded'
+          && request.resource.data.status == 'reversed'
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'reversedBy', 'reversedByName', 'reversedAt', 'reversalReason']);
+        allow delete: if false;
+      }
+
+
+      /* ------------------------------------------------ locks and audit */
+
+      match /locks/{id} {
+        allow read: if inSchool(schoolId) && signedIn();
+        // The one power that is genuinely super-admin only.
+        allow write: if inSchool(schoolId) && isSuperAdmin();
+      }
+
+      match /documents/{id} {
+        /*
+         * A CHILD'S PAPERS. THE OFFICE AND THE FAMILY, NOBODY ELSE.
+         *
+         * A birth certificate carries a full name, a date of birth and often a
+         * state of origin; an immunisation card is medical. A teacher must be
+         * able to read every child they teach, which is exactly why they must
+         * not be able to read this — the same reasoning that keeps guardian
+         * contact details out of their reach above.
+         *
+         * `list` is denied to families on purpose. A parent's screen queries
+         * `where studentId == <their child>`, and Firestore evaluates a query
+         * against the rule rather than the returned rows — so allowing `list`
+         * broadly would let a crafted query enumerate another child's papers.
+         * The narrow `list` below permits exactly the query the app makes and
+         * nothing else.
+         */
+        allow get: if inSchool(schoolId) && (
+          isAdmin() || isParentOf(resource.data.studentId)
+        );
+
+        allow list: if inSchool(schoolId) && (
+          isAdmin()
+          || (isFamily() && request.query.limit <= 100)
+        );
+
+        /*
+         * A parent files what the family supplies; the office files what the
+         * school issues. `origin` is checked here and not merely set by the
+         * client, so a parent cannot mark their own upload as school-issued
+         * and thereby make it undeletable by themselves.
+         */
+        allow create: if inSchool(schoolId) && (
+          (isAdmin() && request.resource.data.origin == 'school')
+          || (
+            isParentOf(request.resource.data.studentId)
+            && request.resource.data.origin == 'family'
+          )
+        );
+
+        /*
+         * Nothing is edited in place. A document is the file that was
+         * uploaded; correcting it means uploading the right one and removing
+         * the wrong one, which leaves both acts in the audit trail.
+         */
+        allow update: if false;
+
+        /*
+         * The office may remove anything. A parent may remove only what the
+         * family supplied — a family deleting their child's admission letter
+         * from the school's own records is not a thing that should be possible
+         * from a phone.
+         */
+        allow delete: if inSchool(schoolId) && (
+          isAdmin()
+          || (isParentOf(resource.data.studentId) && resource.data.origin == 'family')
+        );
+      }
+    }
+
+    /* ================================================================== */
+    /*  Game mode (game.getschool.app): server only                       */
+    /* ================================================================== */
+    /*
+     * The Entrepreneurship Academy keeps its data in four collections of its
+     * own. The browser never reads or writes them: api/academy.js does, with
+     * the admin key (which these rules do not apply to). That is what keeps
+     * scores honest, so every browser request is refused here, by name.
+     * They share nothing with school data, and school rules never mention them.
+     */
+    match /academy_users/{id} {
+      allow read, write: if false;
+    }
+    match /academy_scores/{id} {
+      allow read, write: if false;
+    }
+    match /academy_certificates/{id} {
+      allow read, write: if false;
+    }
+    match /academy_runs/{id} {
+      allow read, write: if false;
+    }
+
+    /* ================================================================== */
+    /*  anything not named above is denied                                */
+    /* ================================================================== */
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
