@@ -19,7 +19,7 @@
  * and signing in again with the password unlocks everything as normal.
  */
 
-import { deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import {
   DEFAULT_MINUTES,
@@ -85,9 +85,4 @@ export async function savePin(uid: string, pin: string, minutes: number): Promis
 export async function setLockMinutes(uid: string, minutes: number): Promise<void> {
   await updateDoc(lockDoc(uid), { minutes, updatedAt: serverTimestamp() });
   writeLocal(uid, { minutes, last: Date.now() });
-}
-
-export async function removePin(uid: string): Promise<void> {
-  await deleteDoc(lockDoc(uid));
-  writeLocal(uid, { pinHash: undefined, salt: undefined, locked: false, tries: 0 });
 }

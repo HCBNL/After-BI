@@ -3,8 +3,8 @@
  *
  * The marketing site belongs to AfterBI, not to a tenant, so it ships in the
  * bundle: the front page paints on the first frame with no database read, it
- * costs nothing to serve, and a copy change is a reviewed commit. Only the
- * pictures are owner-published (see `siteDoc.ts` and SITE_IMAGES below).
+ * costs nothing to serve, and a copy change is a reviewed commit. No picture
+ * on it is uploaded: the site draws the owner's artworks.
  *
  * VOICE
  *
@@ -13,8 +13,7 @@
  * walkthrough: no invented customer counts, logos or testimonials.
  */
 
-import { FEATURE_STORIES, SOLUTION_STORIES } from './featureStories';
-import { SUPPORT_EMAIL, WHATSAPP_URL } from './siteMeta';
+import { WHATSAPP_URL } from './siteMeta';
 
 export { SUPPORT_EMAIL, WHATSAPP_URL } from './siteMeta';
 
@@ -40,11 +39,23 @@ export const META_DESCRIPTION =
  * The top bar. Platform, Solutions and Support open a menu panel; the rest are
  * plain links. The footer is built from the same lists so the two never drift.
  */
-export const NAV: { label: string; href: string; menu?: 'products' | 'solutions' | 'support' }[] = [
+export const NAV: { label: string; href: string; menu?: 'products' | 'solutions' | 'resources' | 'support' }[] = [
   { label: 'Platform', href: '/features', menu: 'products' },
   { label: 'Solutions', href: '/solutions', menu: 'solutions' },
-  { label: 'Pricing', href: '/pricing' },
+  { label: 'Resources', href: '/reports', menu: 'resources' },
   { label: 'Support', href: '/help/sign-in', menu: 'support' },
+];
+
+/**
+ * What sits under Resources: one card that drops from the word, two columns
+ * of links, each icon on one of the owner's petals. `soon` is shown, greyed,
+ * but goes nowhere until its page is built.
+ */
+export const RESOURCES: { id: string; label: string; to: string; body: string; soon?: boolean }[] = [
+  { id: 'reports', label: 'Reports', to: '/reports/sme-2026', body: 'The SME Report 2026, in numbers.' },
+  { id: 'blog', label: 'Blog', to: '/blog', body: 'Guides on pricing, stock, credit and sales.' },
+  { id: 'pricing', label: 'Pricing', to: '/pricing', body: 'Plans from ₦7,500 per user.' },
+  { id: 'help', label: 'Help centre', to: '/help/sign-in', body: 'Sign in, passwords and access.' },
 ];
 
 export type SocialKey = 'linkedin' | 'x' | 'whatsapp';
@@ -249,8 +260,6 @@ export const MONTH_STEPS: { title: string; body: string }[] = [
 
 /* ------------------------------------------------------------- the proof */
 
-export type ProofIcon = 'lock' | 'device' | 'roles' | 'audit';
-
 export interface Plan {
   name: string;
   /**
@@ -332,32 +341,6 @@ export function yearly(monthly: number): number {
   return monthly * 10;
 }
 
-/**
- * Every name a plan has ever been sold under, pointing at its id.
- *
- * A proposal saved in 2024 says "Depot", one from last month says "Starter"
- * and the card today says "Sole Trader". All three are the same product, and
- * reopening any of those proposals has to land on it. Resolving to the id
- * rather than to the current name is what stops the next rename breaking the
- * ones before it.
- */
-const PLAN_ALIASES: Record<string, Plan['id']> = {
-  Depot: 'starter',
-  Starter: 'starter',
-  'Sole Trader': 'starter',
-  Distribution: 'growth',
-  Growth: 'growth',
-  SME: 'growth',
-  Group: 'premium',
-  Premium: 'premium',
-  Enterprise: 'premium',
-};
-
-export function planByName(name: string | undefined): Plan | undefined {
-  if (!name) return undefined;
-  const id = PLAN_ALIASES[name];
-  return PLANS.find((plan) => (id ? plan.id === id : plan.name === name));
-}
 
 /** "180000" as "₦180,000". */
 export function naira(amount: number): string {
@@ -410,148 +393,9 @@ export const FOUNDER = {
   ],
 };
 
-/* ------------------------------------------------------------- the booking */
-
-export type StepKind = 'text' | 'email' | 'tel' | 'choice' | 'multi-choice' | 'longtext';
-
-export interface WizardStep {
-  id: string;
-  /** Two or three words, for the review list at the end. */
-  label: string;
-  /** The one question on the screen. */
-  question: string;
-  hint?: string;
-  kind: StepKind;
-  placeholder?: string;
-  options?: readonly string[];
-  optional?: boolean;
-  autoComplete?: string;
-  maxLength?: number;
-}
-
-/**
- * Nine questions, one at a time. Contact details first, so a form abandoned
- * part way still leaves somebody we can call back.
- */
-export const WIZARD_STEPS: readonly WizardStep[] = [
-  {
-    id: 'name',
-    label: 'Your name',
-    question: 'First, what is your name?',
-    hint: 'So we know who we are speaking with.',
-    kind: 'text',
-    placeholder: 'Full name',
-    autoComplete: 'name',
-    maxLength: 120,
-  },
-  {
-    id: 'company',
-    label: 'Company',
-    question: 'Which company are you with?',
-    kind: 'text',
-    placeholder: 'Company name',
-    autoComplete: 'organization',
-    maxLength: 160,
-  },
-  {
-    id: 'role',
-    label: 'Your role',
-    question: 'What is your role?',
-    kind: 'choice',
-    options: ['Founder or managing director', 'Sales leadership', 'Operations or supply chain', 'Finance', 'IT', 'Distribution partner'],
-  },
-  {
-    id: 'email',
-    label: 'Work email',
-    question: 'What is your work email?',
-    hint: 'Your confirmation goes here.',
-    kind: 'email',
-    placeholder: 'you@company.com',
-    autoComplete: 'email',
-    maxLength: 160,
-  },
-  {
-    id: 'phone',
-    label: 'Phone',
-    question: 'And the best number to reach you?',
-    hint: 'WhatsApp works best. We will never add you to a mailing list.',
-    kind: 'tel',
-    placeholder: 'Phone number',
-    autoComplete: 'tel',
-    maxLength: 40,
-  },
-  {
-    id: 'depots',
-    label: 'Locations',
-    question: 'How many warehouses or locations do you operate?',
-    hint: 'This helps us prepare the right demo environment.',
-    kind: 'choice',
-    options: ['One', '2 to 5', '6 to 20', 'More than 20', 'None, we are a partner'],
-  },
-  {
-    id: 'partners',
-    label: 'Partners',
-    question: 'How many distributors or resellers do you sell through?',
-    hint: 'An estimate is fine.',
-    kind: 'choice',
-    options: ['Under 10', '10 to 50', '50 to 200', 'More than 200', 'Not sure'],
-  },
-  {
-    id: 'pain',
-    label: 'Priorities',
-    question: 'What would you like to improve first?',
-    hint: 'Select all that apply.',
-    kind: 'multi-choice',
-    options: [
-      'Order capture and approvals',
-      'Inventory accuracy',
-      'Collections and credit control',
-      'Visibility of sell through',
-      'Returns and claims',
-      'Reporting and analytics',
-    ],
-  },
-  {
-    id: 'timing',
-    label: 'Timeline',
-    question: 'When are you looking to get started?',
-    kind: 'choice',
-    options: ['This month', 'This quarter', 'Later this year', 'Just exploring'],
-  },
-];
-
-export type WizardAnswers = Record<string, string>;
-
-/** A tidy summary of everything that was answered, for the office's mail. */
-function composeNote(answers: WizardAnswers): string {
-  return WIZARD_STEPS.map((step) => `${step.label}: ${(answers[step.id] ?? '').trim() || 'Not given'}`).join('\n');
-}
-
-/**
- * Hands the booking to the office as a mail the visitor's own client sends,
- * which cannot fail silently. A real endpoint goes in here when there is one.
- */
-export function bookingMailto(answers: WizardAnswers): string {
-  const who = (answers.company || answers.name || '').trim();
-  const subject = `Account request${who ? `: ${who}` : ''}`;
-  return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(composeNote(answers))}`;
-}
-
-/** The same answers, as a WhatsApp message. */
-export function bookingWhatsApp(answers: WizardAnswers): string {
-  const text = `Hello AfterBI, I would like to create an account.\n\n${composeNote(answers)}`;
-  return `${WHATSAPP_URL}?text=${encodeURIComponent(text)}`;
-}
-
 /* ================================================================== */
 /*  THE FRONT PAGE                                                     */
 /* ================================================================== */
-
-/** The thin strip above the header. */
-export const PROMO = {
-  text: 'Partner users are free on every plan.',
-  link: { label: 'Compare plans', href: '/pricing' },
-};
 
 /**
  * What customers say, on the front page, sliding one to the next.
@@ -650,28 +494,12 @@ export const TABS: { key: TabKey; label: string; title: string; points: string[]
 
 export type IndustryIcon = 'food' | 'drinks' | 'care' | 'home' | 'baby' | 'agro' | 'pharma' | 'build' | 'electronics' | 'spirits' | 'stationery' | 'fashion';
 
-export const INDUSTRIES: { name: string; icon: IndustryIcon }[] = [
-  { name: 'Food and Snacks', icon: 'food' },
-  { name: 'Beverages', icon: 'drinks' },
-  { name: 'Personal Care and Beauty', icon: 'care' },
-  { name: 'Home Care', icon: 'home' },
-  { name: 'Baby and Nutrition', icon: 'baby' },
-  { name: 'Agribusiness', icon: 'agro' },
-  { name: 'Health and Wellness', icon: 'pharma' },
-  { name: 'Building Materials', icon: 'build' },
-  { name: 'Consumer Electronics', icon: 'electronics' },
-  { name: 'Wines and Spirits', icon: 'spirits' },
-  { name: 'Stationery and Office', icon: 'stationery' },
-  { name: 'Fashion and Textiles', icon: 'fashion' },
-];
-
 export interface Solution {
   slug: string;
   name: string;
   blurb: string;
   points: string[];
   modules: string[];
-  image: SiteImageKey;
 }
 
 export const SOLUTIONS: Solution[] = [
@@ -685,7 +513,6 @@ export const SOLUTIONS: Solution[] = [
       'Targets and scorecards for every sales review',
     ],
     modules: ['orders', 'sell-out', 'targets'],
-    image: 'solution-manufacturers',
   },
   {
     slug: 'importers',
@@ -697,7 +524,6 @@ export const SOLUTIONS: Solution[] = [
       'Credit policy enforced at the point of order',
     ],
     modules: ['stock', 'credit', 'invoices'],
-    image: 'solution-importers',
   },
   {
     slug: 'distributors',
@@ -709,7 +535,6 @@ export const SOLUTIONS: Solution[] = [
       'Live on a single site within a week',
     ],
     modules: ['orders', 'stock', 'deliveries'],
-    image: 'solution-distributors',
   },
   {
     slug: 'modern-trade',
@@ -721,7 +546,6 @@ export const SOLUTIONS: Solution[] = [
       'Returns and credit notes matched to the original line',
     ],
     modules: ['deliveries', 'invoices', 'credit'],
-    image: 'solution-modern-trade',
   },
 ];
 
@@ -733,78 +557,3 @@ export const SOLUTIONS: Solution[] = [
  */
 export const LOGOS: { name: string; src: string }[] = [{ name: 'Haiqing', src: '/site/logos/haiqing.png' }];
 
-/* ------------------------------------------------------------ the pictures */
-
-/**
- * Every picture slot on the public site, grouped the way Platform, Website
- * lists them.
- *
- * Each one is uploaded from Platform, Website (stored on `site/home` as
- * `images[key]`). Until one is, the slot is empty space of the right shape.
- */
-export const SLOT_GROUPS = ['Front page', 'Platform page', 'Feature pages', 'Solutions', 'Product screenshots'] as const;
-export type SlotGroup = (typeof SLOT_GROUPS)[number];
-
-export interface SiteSlot {
-  group: SlotGroup;
-  /** What the owner sees above the upload box. */
-  label: string;
-  /** Pixel size to export at. */
-  size: string;
-  /** The shape the slot draws at, as a CSS aspect ratio (`4/5`). */
-  ratio: string;
-  /** What to put in it. Shown behind the (i). */
-  what: string;
-}
-
-
-const MODULE_PHOTO: Record<string, string> = {
-  leads: 'Screenshot: the Leads pipeline board.',
-  orders: 'Screenshot: the Orders screen.',
-  targets: 'Screenshot: Targets or Scorecards.',
-  'distributor-portal': 'Screenshot: the distributor (partner) portal on a phone.',
-  stock: 'Screenshot: the Stock screen.',
-  deliveries: 'Screenshot: the Deliveries screen.',
-  invoices: 'Screenshot: an invoice or a customer statement.',
-  credit: 'Screenshot: the Credit screen with ageing.',
-  'sell-out': 'Screenshot: the Sell out screen.',
-  analytics: 'Screenshot: the Analytics screen or territory map.',
-  automation: 'Screenshot: Reminders, Tasks or Approvals.',
-  access: 'Screenshot: the Users screen showing roles.',
-};
-
-
-
-
-/*
- * Only a few pictures on the whole site, each where a picture earns its place.
- * Every slot is optional: an empty one draws nothing at all (no grey box),
- * except the front page's hero frame, which shows a clean empty frame until a
- * picture is added. Earlier slots (industries, plan cards, menu cards, steps,
- * demo boxes, solution photos) were removed: their old uploads no longer show.
- */
-function buildSlots(): Record<string, SiteSlot> {
-  const slots: Record<string, SiteSlot> = {
-    'hero-catalogue': { group: 'Front page', label: 'Left tall card: Product catalogue', size: '900 × 1300', ratio: '9/13', what: 'The tall card on the left under the headline. Products on shelves, or the catalogue on a phone. Empty shows a drawn catalogue.' },
-    'hero-finance': { group: 'Front page', label: 'Middle bottom card: Finance', size: '1100 × 800', ratio: '11/8', what: 'The lower card in the middle. A person smiling at a laptop or phone, or a chart. Empty shows a drawn chart.' },
-    'hero-stock': { group: 'Front page', label: 'Right tall card: Stock', size: '900 × 1300', ratio: '9/13', what: 'The tall card on the right. A warehouse or cartons on racks. Empty shows the drawn flowers.' },
-    'features-hero': { group: 'Platform page', label: 'Platform page banner', size: '2100 × 900', ratio: '21/9', what: 'A wide banner under the title of the Platform page (/features). The whole product: laptop and phone with AfterBI.' },
-    'solutions-hero': { group: 'Solutions', label: 'Solutions page banner', size: '2100 × 900', ratio: '21/9', what: 'A wide banner under the title of the Solutions page. The value chain in one picture.' },
-  };
-  const stories = [
-    ...Object.entries(FEATURE_STORIES).map(([slug, st]) => ({ key: st.key, name: MODULES.find((m) => m.slug === slug)?.name ?? st.eyebrow })),
-    ...Object.values(SOLUTION_STORIES).map((st) => ({ key: st.key, name: st.eyebrow })),
-  ];
-  for (const { key, name } of stories) {
-    slots[`feature-${key}-1`] = { group: 'Feature pages', label: `${name}: person in the strip`, size: '800 × 800', ratio: '1/1', what: `One person at work for the ${name} page, in the strip of tiles under the headline. A real face, smiling or busy. Empty shows an illustration.` };
-    slots[`feature-${key}-2`] = { group: 'Feature pages', label: `${name}: person in the grid`, size: '900 × 900', ratio: '1/1', what: `A second person for the ${name} page, in the card grid lower down. Empty shows an illustration.` };
-  }
-  for (const m of MODULES) {
-    slots[`module-${m.slug}`] = { group: 'Product screenshots', label: m.name, size: '1600 × 1000', ratio: '16/10', what: `The ${m.name} picture: its card on the Platform page and the top of its own page. ${MODULE_PHOTO[m.slug] ?? 'A screenshot of this part of AfterBI.'}` };
-  }
-  return slots;
-}
-
-export const SITE_IMAGES: Record<string, SiteSlot> = buildSlots();
-
-export type SiteImageKey = string;

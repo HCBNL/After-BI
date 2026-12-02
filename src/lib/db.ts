@@ -2442,8 +2442,6 @@ export async function listCounts(warehouseIds?: string[] | null, max = 100): Pro
   return warehouseIds ? rows.filter((c) => warehouseIds.includes(c.warehouseId)) : rows;
 }
 
-export const getCount = (id: string) => one<StockCount>('stockCounts', id);
-
 /** Live: the count itself, as other counters and the closing manager change it. */
 export function watchCount(id: string, onChange: (count: StockCount | null) => void, onError?: (err: Error) => void): () => void {
   return onSnapshot(
@@ -2465,11 +2463,6 @@ export function watchCountEntries(countId: string, onChange: (entries: CountEntr
     (snap) => onChange(snap.docs.map((d) => shape<CountEntry>(d.id, d.data()))),
     (err) => onError?.(err),
   );
-}
-
-export async function listCountEntries(countId: string): Promise<CountEntry[]> {
-  const snap = await getDocs(query(collection(db, `${orgPath('stockCounts')}/${countId}/entries`), orderBy('createdAt', 'asc')));
-  return snap.docs.map((d) => shape<CountEntry>(d.id, d.data()));
 }
 
 /**
@@ -2831,4 +2824,48 @@ export async function cancelAdjustment(id: string): Promise<void> {
     cancelledAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+}
+
+/* FounderBell hand over */
+
+/**
+ * Every order whose goods left a depot inside a window, for the monthly sales
+ * file FounderBell imports. A range and an order on `fulfilledAt` alone, so the
+ * automatic single field index serves it.
+ */
+export async function listFulfilledBetween(from: Date, to: Date, max = 5000): Promise<Order[]> {
+  const rows = await list<Order>(
+    'orders',
+    where('fulfilledAt', '>=', Timestamp.fromDate(from)),
+    where('fulfilledAt', '<', Timestamp.fromDate(to)),
+    orderBy('fulfilledAt'),
+    fsLimit(max),
+  );
+  return rows.filter((o) => o.status === 'fulfilled');
+}
+
+/**
+ * The depot each order was fulfilled from, read off its fulfilment movements.
+ * Thirty order ids per query, the most an `in` filter takes.
+ */
+export async function fulfilmentDepots(orderIds: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const chunks: string[][] = [];
+  for (let i = 0; i < orderIds.length; i += 30) chunks.push(orderIds.slice(i, i + 30));
+  for (let i = 0; i < chunks.length; i += 8) {
+    const batch = await Promise.all(
+      chunks.slice(i, i + 8).map((ids) => list<StockMovement>('movements', where('referenceId', 'in', ids))),
+    );
+    for (const moves of batch) {
+      for (const m of moves) {
+        if (m.type === 'order_fulfilment' && m.referenceId && !out.has(m.referenceId)) out.set(m.referenceId, m.warehouseId);
+      }
+    }
+  }
+  return out;
+}
+
+/** Returned goods received back into a depot. Few enough to read whole. */
+export function listReturnMovements(max = 5000): Promise<StockMovement[]> {
+  return list<StockMovement>('movements', where('type', '==', 'return'), fsLimit(max));
 }

@@ -101,12 +101,6 @@ export function unitsToPieces(units: number, perUnit: number): number {
   return Math.round((Number(units) || 0) * Math.max(1, Math.round(perUnit) || 1));
 }
 
-/** Pieces back to units, kept to six places so a fraction never drifts. */
-export function piecesToUnits(pieces: number, perUnit: number): number {
-  const per = Math.max(1, Math.round(perUnit) || 1);
-  return Math.round((pieces / per) * 1e6) / 1e6;
-}
-
 /** A balance as the Stock screen shows it: "150" or "150 · 12 pcs" when there are loose pieces. */
 export function balanceLabel(units: number, perUnit: number): string {
   const per = Math.max(1, Math.round(perUnit) || 1);

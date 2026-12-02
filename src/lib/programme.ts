@@ -57,13 +57,6 @@ export function resolveCustom(raw: Partial<CustomBuild> | undefined): CustomBuil
 
 /* ================================================================ Partners */
 
-export const PARTNER_DEFAULTS = {
-  /** Naira, per business that subscribes and pays. */
-  reward: 250_000,
-  /** Working days from the business's first payment to the partner's. */
-  payDays: 14,
-} as const;
-
 export interface PartnerPackage {
   id: string;
   name: string;
@@ -90,49 +83,5 @@ export interface PartnerSettings {
   payDays?: number;
   packages?: PartnerPackage[];
   testimonies?: PartnerTestimony[];
-}
-
-export const DEFAULT_PACKAGES: PartnerPackage[] = [
-  {
-    id: 'consultant',
-    name: 'Sales and Distribution Consultant',
-    audience: 'Consultants and trainers who advise FMCG companies',
-    blurb:
-      'You already help manufacturers fix their route to market. Introduce AfterBI to the businesses you advise and the improvement shows up in their numbers.',
-    perks: ['{reward} for every business that subscribes', 'We run every demo ourselves', 'No cap on the number of businesses'],
-    featured: true,
-  },
-  {
-    id: 'association',
-    name: 'Trade Association Leader',
-    audience: 'Leaders of distributor and trade associations',
-    blurb:
-      'Bring a modern sales and distribution platform to your members, one introduction at a time or a whole chapter at once.',
-    perks: ['{reward} for every business that subscribes', 'Demos arranged for your members', 'Paid within {payDays} working days'],
-  },
-  {
-    id: 'finance',
-    name: 'Accountant and Auditor',
-    audience: 'Firms that keep or audit distributors’ books',
-    blurb:
-      'You see the ledgers that never reconcile. Recommend AfterBI and the stock, invoices and statements start agreeing with each other.',
-    perks: ['{reward} for every business that subscribes', 'Setup, data loading and training handled by us', 'Paid by bank transfer in your name'],
-  },
-  {
-    id: 'supplier',
-    name: 'Logistics and Supplier',
-    audience: 'Haulage, packaging and IT suppliers to the trade',
-    blurb:
-      'You are in the depots every week. Add AfterBI to the conversation and earn on every business that comes on board.',
-    perks: ['{reward} for every business that subscribes', 'Nothing to install, sell or support', 'Paid within {payDays} working days'],
-  },
-];
-
-export interface ResolvedPartners {
-  reward: number;
-  payDays: number;
-  rewardText: string;
-  packages: PartnerPackage[];
-  testimonies: PartnerTestimony[];
 }
 

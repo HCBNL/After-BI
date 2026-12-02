@@ -29,7 +29,7 @@ export function rememberSession(signedIn: boolean): void {
 }
 
 /** The addresses that have nothing to do with an account. */
-const PUBLIC = /^\/(?:$|features|product|solutions|pricing|demo|help|card|verify|terms|privacy)/;
+const PUBLIC = /^\/(?:$|features|product|solutions|pricing|demo|help|card|verify|terms|privacy|blog|reports)/;
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC.test(pathname);

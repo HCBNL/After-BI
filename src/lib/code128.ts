@@ -43,11 +43,6 @@ export function code128Widths(text: string): number[] {
   return widths;
 }
 
-/** Modules across, quiet zones included. */
-export function code128Modules(text: string): number {
-  return code128Widths(text).reduce((a, b) => a + b, 0) + QUIET * 2;
-}
-
 /**
  * The barcode as an SVG element string, `width` by `height` in whatever units
  * the caller wants (mm on a sticker sheet). Bars only: the caller prints the

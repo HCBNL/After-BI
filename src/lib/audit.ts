@@ -38,7 +38,8 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { getActiveOrg } from './tenant';
-import type { Role, UserProfile } from '@/types';
+import { auditActor } from './auditActor';
+import type { Role } from '@/types';
 
 export type AuditArea = 'finance' | 'sales' | 'catalogue' | 'stock' | 'people' | 'settings';
 
@@ -72,11 +73,8 @@ export interface AuditEntry {
   reason?: string;
 }
 
-/* Who is signed in, set by AuthContext, so no caller has to pass it. */
-let actor: Pick<UserProfile, 'id' | 'firstName' | 'lastName' | 'role' | 'employeeCode'> | null = null;
-export function setAuditActor(user: Pick<UserProfile, 'id' | 'firstName' | 'lastName' | 'role' | 'employeeCode'> | null): void {
-  actor = user;
-}
+/* Who is signed in, set by AuthContext through lib/auditActor, so no caller has to pass it. */
+export { setAuditActor } from './auditActor';
 
 const logCol = (org: string) => collection(db, 'audit', org, 'log');
 
@@ -90,6 +88,7 @@ export function logAudit(entry: {
   reason?: string;
 }): void {
   const org = getActiveOrg();
+  const actor = auditActor();
   if (!org || !actor) return;
   void addDoc(logCol(org), {
     at: serverTimestamp(),

@@ -36,6 +36,7 @@ import {
   CreditCard,
   Factory,
   FileSpreadsheet,
+  BookOpen,
   FileText,
   Globe,
   LifeBuoy,
@@ -68,6 +69,7 @@ import {
   ScanLine,
   Scale,
   Barcode,
+  Newspaper,
 } from 'lucide-react';
 import type { Role } from '@/types';
 import { isActionLocked } from './plans';
@@ -195,6 +197,15 @@ const ACTIONS: AppAction[] = [
    * anybody but the owner.
  */
   {
+    id: 'platform-requests',
+    label: 'Sign up requests',
+    description: 'People who asked for an account on the website. Call them within 48 hours.',
+    icon: UserPlus,
+    to: 'requests',
+    roles: ['owner'],
+    group: 'Platform',
+  },
+  {
     id: 'platform-orgs',
     label: 'Organisations',
     description: 'Every business on the platform: seats, subscription, status, and the way in.',
@@ -229,6 +240,15 @@ const ACTIONS: AppAction[] = [
     group: 'Content',
   },
   {
+    id: 'platform-blog',
+    label: 'Blog',
+    description: 'Write, publish and take down articles on the public blog.',
+    icon: Newspaper,
+    to: 'blog',
+    roles: ['owner'],
+    group: 'Content',
+  },
+  {
     id: 'platform-banks',
     label: 'Bank profiles',
     description: 'Bank names and logos organisations pick from when they add their accounts.',
@@ -238,18 +258,18 @@ const ACTIONS: AppAction[] = [
     group: 'Platform',
   },
   {
-    id: 'platform-proposals',
-    label: 'Proposals',
-    description: 'A tailored proposal for a prospect: features, pricing, support, and why AfterBI fits their business.',
-    icon: FileText,
-    to: 'proposals',
+    id: 'platform-handbook',
+    label: 'Handbook',
+    description: 'The AfterBI Handbook: product, prices and how we start, as a PDF to send to a company coming on board.',
+    icon: BookOpen,
+    to: 'handbook',
     roles: ['owner', 'agent'],
     group: 'Platform',
   },
   {
     id: 'platform-staff',
     label: 'AfterBI staff',
-    description: 'Create accounts for the people who sell AfterBI. They get their own ID card, business card and proposal maker.',
+    description: 'Create accounts for the people who sell AfterBI. They get their own ID card, business card and the Handbook.',
     icon: IdCard,
     to: 'staff',
     roles: ['owner'],
@@ -648,6 +668,11 @@ export function actionById(id: string): AppAction | undefined {
   return BY_ID.get(id);
 }
 
+/** The menu action a page title belongs to (for its icon and colour), if any. */
+export function actionByLabel(label: string): AppAction | undefined {
+  return ACTIONS.find((a) => a.label === label);
+}
+
 /**
  * The portal root for a role.
  *
@@ -733,14 +758,14 @@ export const BAR: Record<Role, BarSlot[]> = {
   agent: [
     { id: 'home', label: 'Home' },
     { id: 'staff-id-card', label: 'ID card' },
-    { id: 'platform-proposals', label: 'Proposals' },
+    { id: 'platform-handbook', label: 'Handbook' },
     { id: 'menu', label: 'Menu' },
     { id: 'profile', label: 'Profile' },
   ],
   owner: [
     { id: 'home', label: 'Home' },
+    { id: 'platform-requests', label: 'Requests' },
     { id: 'platform-orgs', label: 'Orgs' },
-    { id: 'platform-pricing', label: 'Pricing' },
     { id: 'menu', label: 'Menu' },
     { id: 'profile', label: 'Profile' },
   ],

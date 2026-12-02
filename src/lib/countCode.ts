@@ -96,8 +96,3 @@ export function readCountCode(raw: string, orgId: string): CodeReading {
   if (clean.slice(-1) !== checkChar(orgId, body)) return { ok: false, reason: 'other-company', text };
   return { ok: true, code: clean };
 }
-
-/** True when `code` is a well formed code of this organisation. */
-export function isOwnCode(code: string | undefined, orgId: string): boolean {
-  return Boolean(code) && readCountCode(code!, orgId).ok;
-}
