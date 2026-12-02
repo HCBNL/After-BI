@@ -25,9 +25,9 @@ import { partnerScope } from '@/lib/roles';
 import { todayISO } from '@/lib/format';
 import { orderNet } from '@/lib/pricing';
 import { downloadCsv } from '@/lib/download';
-import { founderMonthlySales } from '@/lib/founderbell';
+import { founderMonthlySales, founderReceivables } from '@/lib/founderbell';
 
-type Dataset = 'sales' | 'orders' | 'invoices' | 'stock' | 'founderbell';
+type Dataset = 'sales' | 'orders' | 'invoices' | 'stock' | 'founderbell' | 'founderbooks';
 
 const LABEL: Record<Dataset, string> = {
   sales: 'Sell-out',
@@ -35,6 +35,7 @@ const LABEL: Record<Dataset, string> = {
   invoices: 'Invoices',
   stock: 'Stock on hand',
   founderbell: 'Monthly sales for FounderBell',
+  founderbooks: 'Invoices and payments for FounderBell',
 };
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -105,6 +106,30 @@ export default function ReportsPage() {
     }
   };
 
+  const downloadFounderBooks = async () => {
+    setBusy(true);
+    try {
+      const out = await founderReceivables(year, month);
+      if (out.rows.length <= 1) {
+        toast.warning('Nothing in that month', 'No invoices were issued and no payments received.');
+        return;
+      }
+      const name = `afterbi-receivables-${year}-${String(month).padStart(2, '0')}-founderbell.csv`;
+      const outcome = await downloadCsv(name, out.rows);
+      if (outcome.status === 'unsupported') {
+        toast.warning('Not saved', outcome.reason);
+        return;
+      }
+      if (!out.costed) toast.warning(`${out.invoices} invoices and ${out.payments} payments`, 'Cost of sales is left out: only an admin can read the costings. Import the file under Receivables in FounderBell.');
+      else if (out.uncosted.length) toast.warning(`${out.invoices} invoices and ${out.payments} payments`, `No costing yet for ${out.uncosted.slice(0, 3).join(', ')}${out.uncosted.length > 3 ? ` and ${out.uncosted.length - 3} more` : ''}: their cost of sales is left out. Add a costing under Inventory, then download again.`);
+      else toast.success(`${out.invoices} invoices and ${out.payments} payments`, 'With cost of sales. Import this file under Receivables in FounderBell.');
+    } catch (err) {
+      toast.error('Export failed', err instanceof Error ? err.message : undefined);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const build = async (): Promise<Record<string, unknown>[]> => {
     switch (dataset) {
       case 'sales': {
@@ -155,6 +180,7 @@ export default function ReportsPage() {
           }));
       }
       case 'founderbell':
+      case 'founderbooks':
         return [];
       case 'stock': {
         const rows = await listStock();
@@ -172,6 +198,7 @@ export default function ReportsPage() {
 
   const download = async () => {
     if (dataset === 'founderbell') return downloadFounderBell();
+    if (dataset === 'founderbooks') return downloadFounderBooks();
     setBusy(true);
     try {
       const rows = await build();
@@ -207,7 +234,7 @@ export default function ReportsPage() {
         <div className="grid gap-4 lg:grid-cols-3">
         <Field label="What to export" required>
           <Select value={dataset} onChange={(e) => setDataset(e.target.value as Dataset)}>
-            {(Object.keys(LABEL) as Dataset[]).filter((key) => key !== 'founderbell' || !scope).map((key) => (
+            {(Object.keys(LABEL) as Dataset[]).filter((key) => (key !== 'founderbell' && key !== 'founderbooks') || !scope).map((key) => (
               <option key={key} value={key}>
                 {LABEL[key]}
               </option>
@@ -215,7 +242,7 @@ export default function ReportsPage() {
           </Select>
         </Field>
 
-        {dataset === 'founderbell' && (
+        {(dataset === 'founderbell' || dataset === 'founderbooks') && (
           <>
             <Field label="Month" required>
               <Select value={String(month)} onChange={(e) => setMonth(Number(e.target.value))}>
@@ -238,7 +265,7 @@ export default function ReportsPage() {
           </>
         )}
 
-        {dataset !== 'stock' && dataset !== 'founderbell' && (
+        {dataset !== 'stock' && dataset !== 'founderbell' && dataset !== 'founderbooks' && (
           <>
             <Field label="From" required>
               <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -256,6 +283,17 @@ export default function ReportsPage() {
             <Hint label="About the FounderBell file">
               The columns are Warehouse, SKU code, Product, Quantity and Value (NGN), exactly what FounderBell reads. Depot names must
               match the branch names or codes in FounderBell, and SKU codes must match FounderBell's products.
+            </Hint>
+          </p>
+        )}
+
+        {dataset === 'founderbooks' && (
+          <p className="mt-3 flex items-center gap-1.5 text-label text-secondary">
+            Every invoice issued and every payment or credit received that month, for FounderBell's books.
+            <Hint label="About the receivables file">
+              Each row carries AfterBI's own id, so FounderBell books it once however often the file is imported. Invoices voided and
+              payments reversed that month are written with their status, so FounderBell undoes them too. Each invoice carries the cost of its
+              goods at the latest landed cost in Costing, so FounderBell books cost of sales with the sale. Download it as an admin.
             </Hint>
           </p>
         )}
