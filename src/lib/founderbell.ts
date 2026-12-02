@@ -9,6 +9,7 @@
  *   Products       SKU code, Product name, Unit
  *   Monthly sales  Warehouse, SKU code, Product, Quantity, Value (NGN)
  *   Stock count    SKU code, Product, Unit, Good qty, Damaged qty
+ *   Receivables    one row per invoice and per payment, for the books
  *
  * The SKU code is the key that joins the two apps. A product with no SKU set
  * uses its count code, and failing that its id, so every row still has one;
@@ -19,15 +20,17 @@
  */
 
 import type { CsvCell } from './download';
-import { fulfilmentDepots, listFulfilledBetween, listProducts, listReturnMovements, listWarehouses } from './db';
+import { fulfilmentDepots, listFulfilledBetween, listProducts, listReturnMovements, listWarehouses, receivablesBetween } from './db';
 import { effectiveLines } from './pricing';
+import { latestUnitCosts, listCostSheets } from './costing';
 import { stockFactor } from './packs';
-import type { Product } from '@/types';
+import type { Invoice, Product } from '@/types';
 import type { VarianceLine } from './variance';
 
 export const FOUNDERBELL_PRODUCT_HEAD = ['SKU code', 'Product name', 'Unit'];
 export const FOUNDERBELL_SALES_HEAD = ['Warehouse', 'SKU code', 'Product', 'Quantity', 'Value (NGN)'];
 export const FOUNDERBELL_COUNT_HEAD = ['SKU code', 'Product', 'Unit', 'Good qty', 'Damaged qty'];
+export const FOUNDERBELL_RECEIVABLES_HEAD = ['Kind', 'AfterBI id', 'Number', 'Date', 'Due date', 'Customer id', 'Customer', 'Invoice id', 'Invoice', 'Amount (NGN)', 'Method', 'Reference', 'Status', 'Cost (NGN)'];
 
 /** The code FounderBell knows this product by. */
 export function founderSku(product: Pick<Product, 'id' | 'sku' | 'countCode'> | undefined, fallback = ''): string {
@@ -151,4 +154,70 @@ export function founderCountSheet(lines: VarianceLine[], products: Product[]): C
       return [founderSku(product, l.productId), product?.name ?? l.productName, founderUnit(product?.unit ?? l.unit), qty(l.countedPieces / factor), 0];
     });
   return [FOUNDERBELL_COUNT_HEAD, ...body];
+}
+
+/**
+ * Invoices and payments for FounderBell's books: every invoice issued and
+ * every payment or credit received in the month, with AfterBI's own ids so
+ * FounderBell books each once. Voided invoices and reversed payments are
+ * written too, with their status, so FounderBell can undo what it booked;
+ * that includes ones from earlier months voided or reversed in this one.
+ * Drafts are left out: they are not invoices yet.
+ */
+export async function founderReceivables(year: number, month: number): Promise<{ rows: CsvCell[][]; invoices: number; payments: number; costed: boolean; uncosted: string[] }> {
+  const mm = String(month).padStart(2, '0');
+  const from = `${year}-${mm}-01`;
+  const to = `${year}-${mm}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, '0')}`;
+  const [{ invoices, payments }, products, returned] = await Promise.all([receivablesBetween(from, to), listProducts(), listReturnMovements()]);
+  /*
+   * Cost of sales: each invoice's goods at their latest landed cost per unit,
+   * from the costings. Only an admin can read costings; for anyone else the
+   * column is left empty and FounderBell books the sales without their cost.
+   */
+  let costs: Map<string, number> | null = null;
+  try {
+    costs = latestUnitCosts(await listCostSheets());
+  } catch {
+    costs = null;
+  }
+  const service = new Set(products.filter((p) => p.service).map((p) => p.id));
+  const uncosted = new Set<string>();
+  const costOf = (lines: Invoice['lines']) => {
+    if (!costs) return '';
+    let total = 0;
+    for (const l of lines ?? []) {
+      if (l.service || service.has(l.productId)) continue;
+      const unit = costs.get(l.productId);
+      if (!unit) {
+        uncosted.add(l.productName);
+        continue;
+      }
+      total += unit * (Number(l.quantity) || 0);
+    }
+    return money(total);
+  };
+  const live = invoices.filter((i) => i.status !== 'draft').sort((a, b) => a.issuedOn.localeCompare(b.issuedOn) || a.invoiceNumber.localeCompare(b.invoiceNumber));
+  const names = new Map(invoices.map((i) => [i.id, i.distributorName]));
+  const rows: CsvCell[][] = [FOUNDERBELL_RECEIVABLES_HEAD];
+  for (const i of live) {
+    rows.push(['Invoice', i.id, i.invoiceNumber, i.issuedOn, i.dueOn, i.distributorId, i.distributorName, '', '', i.total, '', '', i.status === 'void' ? 'Void' : 'Issued', costOf(i.lines)]);
+  }
+  const paid = [...payments].sort((a, b) => a.paidOn.localeCompare(b.paidOn));
+  for (const p of paid) {
+    rows.push(['Payment', p.id, p.reference && p.method === 'credit' ? p.reference : p.id.slice(0, 8).toUpperCase(), p.paidOn, '', p.distributorId, names.get(p.invoiceId) ?? '', p.invoiceId, p.invoiceNumber, p.amount, p.method, p.reference ?? '', p.reversed ? 'Reversed' : 'Posted', '']);
+  }
+  /* Goods returned into a depot: back into stock at cost, out of cost of sales. Their credit comes as a payment above. */
+  const lagosDay = (iso: string) => new Date(Date.parse(iso) + 3_600_000).toISOString().slice(0, 10);
+  for (const m of returned) {
+    if (!costs || m.direction !== 'in' || service.has(m.productId)) continue;
+    const day = lagosDay(m.createdAt);
+    if (day < from || day > to) continue;
+    const unit = costs.get(m.productId);
+    if (!unit) {
+      uncosted.add(m.productName);
+      continue;
+    }
+    rows.push(['Return', m.id, m.note || m.id.slice(0, 8).toUpperCase(), day, '', '', '', '', '', 0, '', '', 'Received', money(unit * (Number(m.quantity) || 0))]);
+  }
+  return { rows, invoices: live.length, payments: paid.length, costed: costs !== null, uncosted: [...uncosted].sort() };
 }

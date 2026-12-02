@@ -1050,6 +1050,26 @@ export function listPaymentsSince(fromISO: string, max = 5000): Promise<Payment[
   return list<Payment>('payments', where('paidOn', '>=', fromISO), orderBy('paidOn', 'desc'), fsLimit(max)).then(standing);
 }
 
+/**
+ * For FounderBell's books: every invoice issued and every payment received in
+ * a period, reversed ones included (FounderBell must undo what it booked), plus
+ * invoices voided and payments reversed in the period whatever their date.
+ */
+export async function receivablesBetween(from: string, to: string): Promise<{ invoices: Invoice[]; payments: Payment[] }> {
+  const [issued, voided, paid, reversed] = await Promise.all([
+    list<Invoice>('invoices', where('issuedOn', '>=', from), where('issuedOn', '<=', to)),
+    list<Invoice>('invoices', where('status', '==', 'void')),
+    list<Payment>('payments', where('paidOn', '>=', from), where('paidOn', '<=', to)),
+    list<Payment>('payments', where('reversed', '==', true)),
+  ]);
+  const inPeriod = (at?: string) => Boolean(at) && at!.slice(0, 10) >= from && at!.slice(0, 10) <= to;
+  const invoices = new Map(issued.map((i) => [i.id, i]));
+  for (const i of voided) if (!invoices.has(i.id) && inPeriod(i.updatedAt)) invoices.set(i.id, i);
+  const payments = new Map(paid.map((p) => [p.id, p]));
+  for (const p of reversed) if (!payments.has(p.id) && inPeriod(p.amendments?.[p.amendments.length - 1]?.at)) payments.set(p.id, p);
+  return { invoices: [...invoices.values()], payments: [...payments.values()] };
+}
+
 /** A reversed payment was posted in error: it stays on record, not on any list or total. */
 const standing = (rows: Payment[]) => rows.filter((p) => !p.reversed);
 
