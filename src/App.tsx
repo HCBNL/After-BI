@@ -45,6 +45,11 @@ const StaffShellWithProviders = lazy(() =>
 const PortalHome = lazy(() => import('@/pages/home/PortalHome'));
 const AllActions = lazy(() => import('@/pages/home/AllActions'));
 
+const BlogIndex = lazy(() => import('@/pages/public/blog/BlogIndex'));
+const BlogArticle = lazy(() => import('@/pages/public/blog/BlogArticle'));
+const BlogAdminPage = lazy(() => import('@/pages/platform/BlogAdminPage'));
+const SignupRequestsPage = lazy(() => import('@/pages/platform/SignupRequestsPage'));
+const SmeReport2026 = lazy(() => import('@/pages/public/reports/SmeReport2026'));
 const OrdersPage = lazy(() => import('@/pages/sales/OrdersPage'));
 const CataloguePage = lazy(() => import('@/pages/sales/CataloguePage'));
 const SellOutPage = lazy(() => import('@/pages/sales/SellOutPage'));
@@ -121,7 +126,7 @@ const OrganisationsPage = lazy(() => import('@/pages/platform/OrganisationsPage'
 const PricingPage = lazy(() => import('@/pages/platform/PricingPage'));
 const BanksPage = lazy(() => import('@/pages/platform/BanksPage'));
 const WebsitePage = lazy(() => import('@/pages/platform/WebsitePage'));
-const ProposalsPage = lazy(() => import('@/pages/platform/ProposalsPage'));
+const HandbookPage = lazy(() => import('@/pages/platform/HandbookPage'));
 const GuidePage = lazy(() => import('@/pages/shared/GuidePage'));
 const TasksPage = lazy(() => import('@/pages/shared/TasksPage'));
 const HrPage = lazy(() => import('@/pages/hr/HrPage'));
@@ -298,10 +303,12 @@ export default function App() {
           <Route path="/verify/staff/:staffNo" element={<VerifyStaffPage />} />
           <Route path="/verify/id/:uid" element={<VerifyIdPage />} />
           <Route path="/pricing" element={<PublicPricingPage />} />
+          <Route path="/reports" element={<Navigate to="/reports/sme-2026" replace />} />
+          <Route path="/reports/sme-2026" element={<SmeReport2026 />} />
           <Route path="/partners" element={<Navigate to="/" replace />} />
           {/* Retired with the 2026 rebrand: old links land on the front page. */}
-          <Route path="/blog" element={<Navigate to="/" replace />} />
-          <Route path="/blog/:slug" element={<Navigate to="/" replace />} />
+          <Route path="/blog" element={<BlogIndex />} />
+          <Route path="/blog/:slug" element={<BlogArticle />} />
           <Route path="/roles" element={<Navigate to="/" replace />} />
           <Route path="/about" element={<Navigate to="/" replace />} />
           {/* No demos any more: the old address opens the create account form on the front page. */}
@@ -351,7 +358,10 @@ export default function App() {
             <Route path="pricing" element={<PricingPage />} />
             <Route path="banks" element={<BanksPage />} />
             <Route path="website" element={<WebsitePage />} />
-            <Route path="proposals" element={<ProposalsPage />} />
+            <Route path="blog" element={<BlogAdminPage />} />
+            <Route path="requests" element={<SignupRequestsPage />} />
+            <Route path="handbook" element={<HandbookPage />} />
+            <Route path="proposals" element={<Navigate to="../handbook" replace />} />
             <Route path="staff" element={<StaffPage />} />
             <Route path="guide" element={<GuidePage />} />
             <Route path="profile" element={<ProfilePage />} />
@@ -370,7 +380,8 @@ export default function App() {
           >
             <Route index element={<StaffHome />} />
             <Route path="all" element={<AllActions />} />
-            <Route path="proposals" element={<ProposalsPage />} />
+            <Route path="handbook" element={<HandbookPage />} />
+            <Route path="proposals" element={<Navigate to="../handbook" replace />} />
             <Route path="id-card" element={<StaffIdCard />} />
             <Route path="card" element={<StaffCard />} />
             <Route path="guide" element={<GuidePage />} />

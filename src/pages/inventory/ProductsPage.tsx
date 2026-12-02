@@ -14,7 +14,9 @@
  */
 
 import { useMemo, useState } from 'react';
-import { Package, Plus, X } from 'lucide-react';
+import { Download, Package, Plus, X } from 'lucide-react';
+import { founderProducts } from '@/lib/founderbell';
+import { downloadCsv } from '@/lib/download';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Badge, Button, DataTable, Field, Hint, Input, Modal, SearchInput, SegmentedControl, Select, Switch, Textarea, type Column, useToast } from '@/components/ui';
 import { useAsync } from '@/hooks/useAsync';
@@ -29,6 +31,7 @@ import { displayCode } from '@/lib/countCode';
 import { naira, count } from '@/lib/format';
 import { cloudinaryConfigured } from '@/lib/cloudinary';
 import { ImagePicker } from '@/components/ImagePicker';
+import { deleteImages } from '@/lib/cloudinary';
 import { GalleryManager } from '@/components/GalleryManager';
 import { ProductShot } from '@/components/catalogue/ProductShot';
 import { PRICE_TIERS, TIER_LABEL, type PriceTier, type Product } from '@/types';
@@ -52,6 +55,22 @@ export default function ProductsPage() {
   const [editing, setEditing] = useState<Partial<Product> | null>(null);
 
   const { data, loading, reload } = useAsync(() => listProducts(), [], { handleError: true });
+
+  /* The active catalogue in the columns FounderBell's product import reads. */
+  const [exporting, setExporting] = useState(false);
+  const exportFounderBell = async () => {
+    setExporting(true);
+    try {
+      const rows = await founderProducts();
+      const outcome = await downloadCsv('afterbi-products-founderbell.csv', rows);
+      if (outcome.status === 'unsupported') toast.warning('Not saved', outcome.reason);
+      else toast.success(`${rows.length - 1} products exported`, 'Import this file on the Products screen in FounderBell.');
+    } catch (err) {
+      toast.error('Export failed', err instanceof Error ? err.message : undefined);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const rows = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -150,9 +169,14 @@ export default function ProductsPage() {
         title="Products"
         description="The catalogue itself: names, units, the three price tiers, minimum order."
         actions={
-          <Button size="sm" icon={<Plus size={16} />} onClick={() => setEditing({ ...BLANK })}>
-            New product
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" icon={<Download size={16} />} loading={exporting} onClick={() => void exportFounderBell()}>
+              For FounderBell
+            </Button>
+            <Button size="sm" icon={<Plus size={16} />} onClick={() => setEditing({ ...BLANK })}>
+              New product
+            </Button>
+          </div>
         }
       >
         <div className="flex flex-wrap items-center gap-2.5">
@@ -272,6 +296,8 @@ function ProductModal({
         features: (draft.features ?? []).map((f) => f.trim()).filter(Boolean).slice(0, 12),
         specs: (draft.specs ?? []).map((x) => ({ label: x.label.trim(), value: x.value.trim() })).filter((x) => x.label && x.value).slice(0, 16),
       });
+      /* Pictures taken off the product are deleted from Cloudinary for good. */
+      deleteImages([product.imageUrl, ...(product.images ?? [])], [draft.imageUrl, ...(draft.images ?? [])]);
       onSaved();
     } catch (err) {
       toast.error('Not saved', err instanceof Error ? err.message : undefined);

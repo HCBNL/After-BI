@@ -24,15 +24,20 @@ import { listInvoices, listOrders, listSales, listStock } from '@/lib/db';
 import { partnerScope } from '@/lib/roles';
 import { todayISO } from '@/lib/format';
 import { orderNet } from '@/lib/pricing';
+import { downloadCsv } from '@/lib/download';
+import { founderMonthlySales } from '@/lib/founderbell';
 
-type Dataset = 'sales' | 'orders' | 'invoices' | 'stock';
+type Dataset = 'sales' | 'orders' | 'invoices' | 'stock' | 'founderbell';
 
 const LABEL: Record<Dataset, string> = {
   sales: 'Sell-out',
   orders: 'Orders',
   invoices: 'Invoices',
   stock: 'Stock on hand',
+  founderbell: 'Monthly sales for FounderBell',
 };
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /**
  * A CSV cell that cannot break the file or the spreadsheet that opens it.
@@ -67,6 +72,38 @@ export default function ReportsPage() {
   const [from, setFrom] = useState(`${todayISO().slice(0, 7)}-01`);
   const [to, setTo] = useState(todayISO());
   const [busy, setBusy] = useState(false);
+  /* Last month by default: the sales file is sent once a month has closed. */
+  const thisYear = Number(todayISO().slice(0, 4));
+  const thisMonth = Number(todayISO().slice(5, 7));
+  const [year, setYear] = useState(thisMonth === 1 ? thisYear - 1 : thisYear);
+  const [month, setMonth] = useState(thisMonth === 1 ? 12 : thisMonth - 1);
+  /* Five years back and the current one, worked out from today: never a fixed list. */
+  const years = Array.from({ length: 6 }, (_, i) => thisYear - i);
+
+  const downloadFounderBell = async () => {
+    setBusy(true);
+    try {
+      const out = await founderMonthlySales(year, month);
+      if (out.rows.length <= 1) {
+        toast.warning('No sales in that month', 'No fulfilled orders were found for it.');
+        return;
+      }
+      const name = `afterbi-sales-${year}-${String(month).padStart(2, '0')}-founderbell.csv`;
+      const outcome = await downloadCsv(name, out.rows);
+      if (outcome.status === 'unsupported') {
+        toast.warning('Not saved', outcome.reason);
+        return;
+      }
+      toast.success(
+        `${out.rows.length - 1} lines from ${out.orders} orders`,
+        out.noDepot ? `${out.noDepot} orders had no depot on record and were left out.` : 'Import this file under Income from AfterBI in FounderBell.',
+      );
+    } catch (err) {
+      toast.error('Export failed', err instanceof Error ? err.message : undefined);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const build = async (): Promise<Record<string, unknown>[]> => {
     switch (dataset) {
@@ -117,6 +154,8 @@ export default function ReportsPage() {
             Status: i.status,
           }));
       }
+      case 'founderbell':
+        return [];
       case 'stock': {
         const rows = await listStock();
         return rows.map((s) => ({
@@ -132,6 +171,7 @@ export default function ReportsPage() {
   };
 
   const download = async () => {
+    if (dataset === 'founderbell') return downloadFounderBell();
     setBusy(true);
     try {
       const rows = await build();
@@ -167,7 +207,7 @@ export default function ReportsPage() {
         <div className="grid gap-4 lg:grid-cols-3">
         <Field label="What to export" required>
           <Select value={dataset} onChange={(e) => setDataset(e.target.value as Dataset)}>
-            {(Object.keys(LABEL) as Dataset[]).map((key) => (
+            {(Object.keys(LABEL) as Dataset[]).filter((key) => key !== 'founderbell' || !scope).map((key) => (
               <option key={key} value={key}>
                 {LABEL[key]}
               </option>
@@ -175,7 +215,30 @@ export default function ReportsPage() {
           </Select>
         </Field>
 
-        {dataset !== 'stock' && (
+        {dataset === 'founderbell' && (
+          <>
+            <Field label="Month" required>
+              <Select value={String(month)} onChange={(e) => setMonth(Number(e.target.value))}>
+                {MONTHS.map((m, i) => (
+                  <option key={m} value={String(i + 1)}>
+                    {m}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Year" required>
+              <Select value={String(year)} onChange={(e) => setYear(Number(e.target.value))}>
+                {years.map((y) => (
+                  <option key={y} value={String(y)}>
+                    {y}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </>
+        )}
+
+        {dataset !== 'stock' && dataset !== 'founderbell' && (
           <>
             <Field label="From" required>
               <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -186,6 +249,16 @@ export default function ReportsPage() {
           </>
         )}
         </div>
+
+        {dataset === 'founderbell' && (
+          <p className="mt-3 flex items-center gap-1.5 text-label text-secondary">
+            One line per depot and SKU code: what left on fulfilled orders that month, less returns received, valued net of credit notes.
+            <Hint label="About the FounderBell file">
+              The columns are Warehouse, SKU code, Product, Quantity and Value (NGN), exactly what FounderBell reads. Depot names must
+              match the branch names or codes in FounderBell, and SKU codes must match FounderBell's products.
+            </Hint>
+          </p>
+        )}
 
         {dataset === 'stock' && (
           <p className="mt-3 flex items-center gap-1.5 text-label text-muted">

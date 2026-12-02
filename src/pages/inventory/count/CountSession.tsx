@@ -6,6 +6,7 @@
  * entries are watched rather than read once.
  */
 
+import { founderCountSheet } from '@/lib/founderbell';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Ban, Boxes, CheckCircle2, Download, Lock, Printer, RefreshCw, ScanLine, Search } from 'lucide-react';
@@ -272,6 +273,12 @@ export function CountSession({ countId, onBack }: { countId: string; onBack: () 
     if (outcome.status === 'unsupported') toast.warning('Not saved', outcome.reason);
   };
 
+  /* The same count in the columns FounderBell's stock count imports. */
+  const exportFounderBell = async () => {
+    const outcome = await downloadCsv(`${stockCount.number}-founderbell.csv`, founderCountSheet(lines, products));
+    if (outcome.status === 'unsupported') toast.warning('Not saved', outcome.reason);
+  };
+
   const status = stockCount.status;
   const issues = lines.filter(isIssue).length;
   const warehouseGone = !warehouses.some((w) => w.id === stockCount.warehouseId);
@@ -290,6 +297,9 @@ export function CountSession({ countId, onBack }: { countId: string; onBack: () 
                 </Button>
                 <Button size="sm" variant="outline" icon={<Download size={15} />} onClick={() => void exportCsv()}>
                   CSV
+                </Button>
+                <Button size="sm" variant="outline" icon={<Download size={15} />} onClick={() => void exportFounderBell()}>
+                  For FounderBell
                 </Button>
               </>
             )}
