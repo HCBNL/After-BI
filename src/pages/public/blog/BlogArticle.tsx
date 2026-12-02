@@ -2,6 +2,7 @@
  * /blog/:slug: one article. Same bar and footer as the blog, the article in a
  * comfortable reading width, share buttons, and three more to read.
  */
+import { authorJsonLd } from '@/lib/siteJsonLd';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, Link2 } from 'lucide-react';
@@ -97,6 +98,8 @@ function ArticleSeo({ post }: { post: BlogPost }) {
   const url = `${SITE_URL}/blog/${post.slug}`;
   return (
     <Seo
+      type="article"
+      author={post.author}
       title={post.title}
       description={post.excerpt.slice(0, 158)}
       path={`/blog/${post.slug}`}
@@ -116,7 +119,7 @@ function ArticleSeo({ post }: { post: BlogPost }) {
             articleSection: topicOf(post.topics[0]).label,
             keywords: post.topics.map((t) => topicOf(t).label).join(', '),
             wordCount: post.body.split(/\s+/).length,
-            author: { '@type': 'Organization', name: post.author, url: SITE_URL },
+            author: authorJsonLd(post.author),
             publisher: { '@type': 'Organization', name: 'AfterBI', url: SITE_URL, logo: { '@type': 'ImageObject', url: `${SITE_URL}/favicon.png` } },
           },
           {

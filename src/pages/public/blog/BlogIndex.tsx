@@ -9,6 +9,7 @@
  *      guides: one tall card and four small ones
  *   D  the site's closing band and footer, the same as every public page
  */
+import { authorJsonLd } from '@/lib/siteJsonLd';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, ChevronRight, X } from 'lucide-react';
@@ -54,7 +55,7 @@ export default function BlogIndex() {
             headline: p.title,
             datePublished: p.date,
             url: `${SITE_URL}/blog/${p.slug}`,
-            author: { '@type': 'Organization', name: p.author },
+            author: authorJsonLd(p.author),
           })),
         }}
       />

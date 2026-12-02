@@ -10,6 +10,9 @@ import { useBootDone } from '@/lib/boot';
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Seo } from "@/components/Seo";
+import { FOUNDER, FOUNDERBELL } from "@/lib/site";
+import { FOUNDER_ID, founderBellJsonLd, founderNode } from "@/lib/siteJsonLd";
+import { SITE_URL } from "@/lib/siteMeta";
 import { cn } from "@/lib/cn";
 import { Art } from "@/components/marketing/art";
 import { SiteEnd } from "@/components/marketing/kit";
@@ -126,14 +129,27 @@ export default function SmeReport2026() {
         description="Inflation, the naira, interest rates, diesel, power, losses and people: what it now costs to run a small business in Nigeria, from official data."
         path={`/reports/${REPORT.slug}`}
         image={`${IMG}/cover.webp`}
+        type="article"
+        author={FOUNDER.name}
         jsonLd={{
           "@context": "https://schema.org",
-          "@type": "Report",
-          name: REPORT.title,
-          about: "Small and medium enterprises in Nigeria",
-          datePublished: REPORT.published,
-          author: { "@type": "Organization", name: "AfterBI" },
-          publisher: { "@type": "Organization", name: "AfterBI" },
+          "@graph": [
+            {
+              "@type": "Report",
+              "@id": `${SITE_URL}/reports/${REPORT.slug}#report`,
+              name: REPORT.title,
+              headline: REPORT.title,
+              url: `${SITE_URL}/reports/${REPORT.slug}`,
+              image: `${SITE_URL}${IMG}/cover.webp`,
+              about: "Small and medium enterprises in Nigeria",
+              datePublished: REPORT.published,
+              /* Signed by the founder: his own Person node, so the report counts toward his name. */
+              author: { "@id": FOUNDER_ID },
+              publisher: { "@type": "Organization", "@id": `${SITE_URL}/#organization`, name: "AfterBI", url: SITE_URL },
+              mentions: [founderBellJsonLd()],
+            },
+            founderNode({ image: `${SITE_URL}${IMG}/portrait.webp` }),
+          ],
         }}
       />
       {film && <Film paragraphs={INTRO} onDone={() => setFilm(false)} />}
@@ -159,13 +175,20 @@ export default function SmeReport2026() {
               <p className="mt-5 max-w-[36rem] text-[clamp(1.05rem,2vw,1.3rem)] leading-snug text-white/80">
                 {REPORT.subtitle}
               </p>
+              <p className="mt-4 text-[14px] font-semibold text-white/75">
+                By{" "}
+                <a href="#foreword" rel="author" className="text-white underline decoration-white/40 underline-offset-2 hover:decoration-white">
+                  {FOUNDER.name}
+                </a>
+                , Founder of AfterBI
+              </p>
             </>
           }
         />
       </section>
 
       {/* ---------------------------------------------------------- foreword */}
-      <section className="rp-chapter pb-20">
+      <section id="foreword" className="rp-chapter scroll-mt-24 pb-20">
         <div className={wrap}>
           <h2 className="rp-display flex items-center gap-3 text-[clamp(2.2rem,6vw,3.8rem)]">
             <Art name="daisy" className="h-[0.8em] w-[0.8em]" /> Foreword
@@ -183,7 +206,7 @@ export default function SmeReport2026() {
               <div className="relative order-2 flex items-end justify-center pt-4 md:order-1 md:pt-10">
                 <img
                   src={`${IMG}/portrait.webp`}
-                  alt="Collins C. Nwobodo, illustrated"
+                  alt="Collins C. Nwobodo, founder of AfterBI, illustrated"
                   loading="lazy"
                   className="w-[260px] md:w-[300px]"
                 />
@@ -220,8 +243,18 @@ export default function SmeReport2026() {
                   the numbers on the table. The rest is what we built AfterBI to
                   help with.
                 </p>
+                <p>
+                  And for the company behind the trade, its money, its
+                  approvals and the way its people talk to one another, we built{" "}
+                  <a href={FOUNDERBELL.url} target="_blank" rel="noopener" className="font-bold underline decoration-white/50 underline-offset-2 hover:decoration-white">
+                    FounderBell
+                  </a>
+                  . Any company can run its finance and its team communication there.
+                </p>
                 <p className="pt-2 text-[14px] font-bold">
-                  Collins C. Nwobodo
+                  <a href={FOUNDER.profiles[1] ?? FOUNDER.profiles[0]} target="_blank" rel="author noopener" className="hover:underline">
+                    {FOUNDER.name}
+                  </a>
                   <span className="block font-semibold italic opacity-85">
                     Founder, AfterBI
                   </span>
@@ -1197,6 +1230,32 @@ function Conclusion() {
                   Sign in
                 </a>
               </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mx-auto mt-3 w-full max-w-[1080px] px-5 sm:px-8">
+        <div className="rp-block relative overflow-hidden rounded-[22px] bg-[var(--rp-pink)] px-7 py-9 sm:px-12 sm:py-11">
+          <Art name="fourfold" className="absolute -right-10 -bottom-10 h-48 w-48 opacity-25" speed={0.5} />
+          <div className="relative grid gap-6 md:grid-cols-[1.3fr_1fr] md:items-center">
+            <p className="rp-display text-[clamp(1.7rem,3.6vw,2.5rem)]">
+              Run the office on one system too.
+            </p>
+            <div>
+              <p className="text-[15px] leading-relaxed text-white/90">
+                FounderBell, also from Contoric, gives any company its finance
+                management, approvals and team communication in one place:
+                accounts, expenses, payroll and chat that stays inside the business.
+              </p>
+              <a
+                href={FOUNDERBELL.url}
+                target="_blank"
+                rel="noopener"
+                className="rp-noprint mt-5 inline-flex h-12 items-center rounded-full bg-white px-6 text-[14px] font-bold text-[var(--rp-pink)] hover:brightness-95"
+              >
+                Visit FounderBell
+              </a>
             </div>
           </div>
         </div>

@@ -54,6 +54,7 @@ const OrdersPage = lazy(() => import('@/pages/sales/OrdersPage'));
 const CataloguePage = lazy(() => import('@/pages/sales/CataloguePage'));
 const SellOutPage = lazy(() => import('@/pages/sales/SellOutPage'));
 const LeadsPage = lazy(() => import('@/pages/sales/LeadsPage'));
+const SmartLpoPage = lazy(() => import('@/pages/sales/SmartLpoPage'));
 const TargetsPage = lazy(() => import('@/pages/sales/TargetsPage'));
 const ScorecardsPage = lazy(() => import('@/pages/sales/ScorecardsPage'));
 const AnalyticsPage = lazy(() => import('./pages/sales/AnalyticsPage'));
@@ -402,6 +403,7 @@ export default function App() {
             <Route path="all" element={<AllActions />} />
 
             <Route path="orders" element={<OrdersPage />} />
+            <Route path="smart-lpo" element={<SmartLpoPage />} />
             <Route path="approvals" element={<ApprovalsPage />} />
             <Route path="deliveries" element={<DeliveriesPage />} />
             <Route path="sell-out" element={<SellOutPage />} />
@@ -458,6 +460,7 @@ export default function App() {
             <Route index element={<PortalHome />} />
             <Route path="all" element={<AllActions />} />
             <Route path="orders" element={<OrdersPage />} />
+            <Route path="smart-lpo" element={<SmartLpoPage />} />
             <Route path="sell-out" element={<SellOutPage />} />
             <Route path="catalogue" element={<CataloguePage />} />
             <Route path="leads" element={<LeadsPage />} />
@@ -484,6 +487,7 @@ export default function App() {
             <Route index element={<PortalHome />} />
             <Route path="all" element={<AllActions />} />
             <Route path="orders" element={<OrdersPage />} />
+            <Route path="smart-lpo" element={<SmartLpoPage />} />
             <Route path="approvals" element={<ApprovalsPage />} />
             <Route path="deliveries" element={<DeliveriesPage />} />
             <Route path="stock" element={<StockPage />} />
@@ -566,6 +570,7 @@ export default function App() {
             <Route index element={<PortalHome />} />
             <Route path="all" element={<AllActions />} />
             <Route path="orders" element={<OrdersPage />} />
+            <Route path="smart-lpo" element={<SmartLpoPage />} />
             <Route path="approvals" element={<ApprovalsPage />} />
             <Route path="finance" element={<FinanceDashboardPage />} />
             <Route path="invoices" element={<InvoicesPage />} />
