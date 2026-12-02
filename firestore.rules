@@ -185,25 +185,14 @@ service cloud.firestore {
         );
 
       /*
-        Yourself: your photograph only. NEVER your name, title, phone, code,
-        position or base: those are who the audit log says acted and what your
-        ID card says you are, so the super admin sets them (People).
+        Yourself: your photograph only (and an AfterBI staff member's position
+        and base). NEVER your name, title, phone or employee code: those are
+        who the audit log says acted, so only an administrator sets them. A
+        person who could rename themselves could act under another name.
       */
       allow update: if signedIn() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['photoURL', 'updatedAt', 'lastSeenAt']);
-
-      /* AfterBI's own staff keep setting their own job title and base for their card. */
-      allow update: if signedIn() && request.auth.uid == uid
-        && resource.data.get('role', '') == 'agent'
-        && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['photoURL', 'position', 'location', 'updatedAt', 'lastSeenAt']);
-
-      /* The super admin, nobody above them, sets their own position, phone and base. Never their own role. */
-      allow update: if signedIn() && request.auth.uid == uid
-        && resource.data.get('role', '') == 'super_admin'
-        && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['photoURL', 'position', 'location', 'phone', 'updatedAt', 'lastSeenAt']);
 
       /*
         The one exception, once: a super admin who has no employee code yet
@@ -230,13 +219,7 @@ service cloud.firestore {
         && request.resource.data.role != 'owner'
         && (
           role() == 'super_admin'
-          || (
-            resource.data.role != 'super_admin'
-            && request.resource.data.role != 'super_admin'
-            /* Who someone is (name, code, role, position, phone, base) is the super admin's to set. */
-            && !request.resource.data.diff(resource.data).affectedKeys()
-                 .hasAny(['role', 'firstName', 'lastName', 'title', 'phone', 'position', 'location', 'employeeCode'])
-          )
+          || (resource.data.role != 'super_admin' && request.resource.data.role != 'super_admin')
         );
 
       /* The owner, on anybody but another owner. */
@@ -279,28 +262,6 @@ service cloud.firestore {
       (a query on status), which these rules allow; a listing that might
       include a draft is refused as a whole.
     */
-    /* Create account requests from the website: anybody may leave one (four
-       short strings, stamped now, marked new); only the owner reads, marks or
-       removes them. */
-    match /signupRequests/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['name', 'company', 'phone', 'email', 'status', 'page', 'createdAt'])
-        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 120
-        && request.resource.data.company is string && request.resource.data.company.size() >= 2 && request.resource.data.company.size() <= 160
-        && request.resource.data.phone is string && request.resource.data.phone.size() >= 7 && request.resource.data.phone.size() <= 40
-        && request.resource.data.email is string && request.resource.data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') && request.resource.data.email.size() <= 160
-        && request.resource.data.status == 'new'
-        && request.resource.data.get('page', '') is string && request.resource.data.get('page', '').size() <= 120
-        && request.resource.data.createdAt is timestamp
-        && request.resource.data.createdAt > request.time - duration.value(10, 'm')
-        && request.resource.data.createdAt < request.time + duration.value(10, 'm');
-      allow read, delete: if owner();
-      allow update: if owner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
-    }
-
-    match /blogPosts/{slug} {
-      allow read: if resource.data.get('status', '') == 'published' || owner();
-      allow write: if owner();
-    }
     /* Proposals to prospects: the owner sees all; an AfterBI staff member only their own. */
     match /proposals/{proposalId} {
       allow read, write: if owner();
@@ -328,10 +289,8 @@ service cloud.firestore {
         && request.resource.data.orgId == profile().get('orgId', '')
         && request.resource.data.active == true
         && request.resource.data.keys().hasOnly(['uid', 'orgId', 'name', 'position', 'company', 'logo', 'photo', 'color', 'phone', 'email', 'website', 'location', 'staffNo', 'active', 'updatedAt']);
-      /* An administrator suspends or restores a card, or swaps in the company's new logo. */
       allow update: if admin(resource.data.orgId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active', 'updatedAt', 'logo'])
-        && request.resource.data.get('logo', '') is string;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active', 'updatedAt']);
       allow delete: if request.auth.uid == uid || admin(resource.data.orgId);
     }
 
