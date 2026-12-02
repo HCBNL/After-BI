@@ -654,6 +654,23 @@ service cloud.firestore {
       }
     }
 
+    /*
+      Smart LPOs: kept only when someone presses Save. Each person keeps
+      their own; insiders can read them all (the read rule above).
+    */
+    match /orgs/{orgId}/lpos/{lpoId} {
+      allow read: if hasRole(orgId, ['sales_rep']) && resource.data.by == request.auth.uid;
+      allow create: if hasRole(orgId, ['super_admin', 'admin', 'staff', 'sales_rep', 'finance_manager', 'operations_manager'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.lines is list
+        && request.resource.data.lines.size() <= 300;
+      allow update: if resource.data.by == request.auth.uid
+        && request.resource.data.by == resource.data.by
+        && request.resource.data.lines is list
+        && request.resource.data.lines.size() <= 300;
+      allow delete: if resource.data.by == request.auth.uid || admin(orgId);
+    }
+
     match /orgs/{orgId}/invoices/{invoiceId} {
       allow read: if partnerOf(orgId, resource.data.distributorId);
       allow create: if hasRole(orgId, ['super_admin', 'admin', 'finance_manager'])
