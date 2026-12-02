@@ -28,9 +28,13 @@ export interface SeoProps {
   noindex?: boolean;
   /** Extra structured data for this page. */
   jsonLd?: Record<string, unknown>;
+  /** A signed piece (report, article): the writer's name, shown to crawlers and link previews. */
+  author?: string;
+  /** "article" for a report or blog post; a website page otherwise. */
+  type?: 'website' | 'article';
 }
 
-export function Seo({ title, description, path, image, noindex, jsonLd }: SeoProps) {
+export function Seo({ title, description, path, image, noindex, jsonLd, author, type = 'website' }: SeoProps) {
   const canonical = `${SITE_URL}${path === '/' ? '' : path}`;
 
   /*
@@ -67,7 +71,9 @@ export function Seo({ title, description, path, image, noindex, jsonLd }: SeoPro
         <meta name="robots" content="index, follow, max-image-preview:large" />
       )}
 
-      <meta property="og:type" content="website" />
+      <meta property="og:type" content={type} />
+      {author && <meta name="author" content={author} />}
+      {author && type === 'article' && <meta property="article:author" content={author} />}
       <meta property="og:site_name" content={BRAND} />
       <meta property="og:title" content={fullTitle} />
       <meta property="og:description" content={description} />
