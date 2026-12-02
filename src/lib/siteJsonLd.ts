@@ -14,7 +14,7 @@
  */
 
 import { BRAND, SITE_URL } from './siteMeta';
-import { FOUNDER, PROMISE } from './site';
+import { FOUNDER, FOUNDERBELL, PROMISE } from './site';
 
 /**
  * The founder's address in the graph: a real anchor on the About page.
@@ -88,8 +88,8 @@ export function homeJsonLd(): Record<string, unknown> {
  * Exported as well as used in the home graph, because the About page, the
  * page a person searching the name will actually land on, declares it too.
  */
-function founderNode(extra?: { image?: string; sameAs?: string[] }): Record<string, unknown> {
-  const sameAs = (extra?.sameAs ?? []).filter((link) => /^https?:\/\//i.test(link));
+export function founderNode(extra?: { image?: string; sameAs?: string[] }): Record<string, unknown> {
+  const sameAs = [...FOUNDER.profiles, ...(extra?.sameAs ?? [])].filter((link) => /^https?:\/\//i.test(link));
   return {
     '@type': 'Person',
     '@id': FOUNDER_ID,
@@ -100,7 +100,7 @@ function founderNode(extra?: { image?: string; sameAs?: string[] }): Record<stri
     url: FOUNDER_ID,
     worksFor: { '@id': `${SITE_URL}/#organization` },
     knowsAbout: [...FOUNDER.knowsAbout],
-    ...(extra?.image ? { image: extra.image } : {}),
+    image: extra?.image ?? `${SITE_URL}${FOUNDER.photo}`,
     ...(sameAs.length ? { sameAs } : {}),
   };
 }
@@ -139,5 +139,36 @@ export function faqJsonLd(items: { q: string; a: string }[]): Record<string, unk
       name: item.q,
       acceptedAnswer: { '@type': 'Answer', text: item.a },
     })),
+  };
+}
+
+/**
+ * Who wrote a piece, as structured data.
+ *
+ * The founder by his own Person node (same `@id` everywhere, so every report
+ * and article he signs adds to one entity a search engine can rank under his
+ * name), a named person as a Person, and a team byline as the organisation.
+ */
+export function authorJsonLd(name: string | undefined): Record<string, unknown> {
+  const clean = (name ?? '').trim();
+  const plain = clean.toLowerCase().replace(/[^a-z]/g, '');
+  if (plain && FOUNDER.alternateName.concat(FOUNDER.name).some((n) => n.toLowerCase().replace(/[^a-z]/g, '') === plain)) {
+    return founderNode();
+  }
+  if (!clean || /afterbi|team|research|editor/i.test(clean)) {
+    return { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: clean || BRAND, url: SITE_URL };
+  }
+  return { '@type': 'Person', name: clean };
+}
+
+/** FounderBell, Contoric's back office app, when a page recommends it. */
+export function founderBellJsonLd(): Record<string, unknown> {
+  return {
+    '@type': 'SoftwareApplication',
+    name: FOUNDERBELL.name,
+    url: FOUNDERBELL.url,
+    applicationCategory: 'BusinessApplication',
+    description: `${FOUNDERBELL.name}: ${FOUNDERBELL.line}.`,
+    publisher: { '@type': 'Organization', name: 'Contoric' },
   };
 }

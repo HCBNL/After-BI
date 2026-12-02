@@ -49,6 +49,7 @@ import {
   Receipt,
   RotateCcw,
   Settings,
+  ScanText,
   ShoppingCart,
   Sun,
   Target as TargetIcon,
@@ -385,6 +386,15 @@ const ACTIONS: AppAction[] = [
     icon: Package,
     to: 'catalogue',
     roles: EVERYONE,
+    group: 'Sales',
+  },
+  {
+    id: 'smart-lpo',
+    label: 'Smart LPO',
+    description: 'Paste or snap an order as it was sent; get it matched to your products, priced and ready to export.',
+    icon: ScanText,
+    to: 'smart-lpo',
+    roles: SELLING.concat('operations_manager', 'finance_manager'),
     group: 'Sales',
   },
   {

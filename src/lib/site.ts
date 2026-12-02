@@ -391,6 +391,21 @@ export const FOUNDER = {
     'Channel management',
     'B2B software',
   ],
+  /** His photo, for search results that show a face beside the name. */
+  photo: '/people/collins-nwobodo.webp',
+  /**
+   * His own profiles elsewhere (LinkedIn, X and so on), full https links.
+   * These tell a search engine that the founder of AfterBI and the person on
+   * those profiles are one person, which is what makes the name rank.
+   */
+  profiles: ['https://www.linkedin.com/in/ccnwobodo', 'https://www.ccnwobodo.uk/'] as string[],
+};
+
+/** Contoric's back office app, recommended where a report talks about running the company itself. */
+export const FOUNDERBELL = {
+  name: 'FounderBell',
+  url: 'https://founderbell.com',
+  line: 'finance management, approvals and team communication for any company',
 };
 
 /* ================================================================== */

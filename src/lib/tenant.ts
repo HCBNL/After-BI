@@ -170,6 +170,7 @@ export const COLLECTIONS = {
   stockAdjustments: 'stockAdjustments',
   counters: 'counters',
   settings: 'settings',
+  lpos: 'lpos',
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;
