@@ -12,15 +12,16 @@
 import { useSelfPhoto } from '@/lib/selfPhoto';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronUp, Menu, PanelsTopLeft, Search } from 'lucide-react';
+import { ChevronDown, ChevronUp, Menu, Search } from 'lucide-react';
 import { Avatar } from '@/components/ui';
 import { useShell } from '@/components/layout/ShellContext';
 import { useBrowserChrome } from '@/hooks/useBrowserChrome';
-import { useChooserSeen, type HomeLayout } from '@/hooks/useHomeLayout';
+import type { HomeLayout } from '@/hooks/useHomeLayout';
 import { actionsForRole, PORTAL_ROOT, resolveTo } from '@/lib/tiles';
 import { monthPosition } from '@/lib/month';
 import { cn } from '@/lib/cn';
 import { IconArt, menuShape } from '@/components/ui/IconArt';
+import { GuideButton } from '@/components/guide/PageGuide';
 import type { UserProfile } from '@/types';
 import type { Kpi } from './HomeSlides';
 import { KpiGlass } from './HomeSlides';
@@ -57,7 +58,7 @@ export function ProfilePhoto({ user, size = 'sm' }: { user: UserProfile; size?: 
     <Link
       to={`${PORTAL_ROOT[user.role]}/profile`}
       aria-label="Your profile"
-      data-tour="profile"
+     
       className={cn(
         'flex shrink-0 rounded-full border-2 border-white/45 transition-opacity hover:opacity-90',
         PHOTO[size].gap,
@@ -65,29 +66,6 @@ export function ProfilePhoto({ user, size = 'sm' }: { user: UserProfile; size?: 
     >
       <Avatar name={`${user.firstName} ${user.lastName}`} src={photo} size={PHOTO[size].avatar} />
     </Link>
-  );
-}
-
-/** Opens "Choose your home screen". Wears a gold dot until it has been opened once. */
-export function LayoutButton() {
-  const { openHomeChooser } = useShell();
-  const seen = useChooserSeen();
-  return (
-    <button
-      type="button"
-      onClick={openHomeChooser}
-      aria-label="Change home screen"
-      title="Change home screen"
-      className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.12] text-white transition-colors hover:bg-white/20 active:bg-white/25"
-    >
-      <PanelsTopLeft size={19} strokeWidth={1.9} aria-hidden />
-      {!seen && (
-        <span
-          className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-gold-400 ring-2 ring-[color:var(--hero)]"
-          aria-hidden
-        />
-      )}
-    </button>
   );
 }
 
@@ -124,13 +102,14 @@ function TilesPanel({ user, orgName }: { user: UserProfile; orgName: string }) {
           </h1>
           <p className="mt-1.5 truncate text-label text-white/55">{orgName}</p>
         </div>
-        <div className="flex shrink-0 items-center">
+        <div className="flex shrink-0 items-center gap-2">
+          <GuideButton title="Home" />
           <ProfilePhoto user={user} size="md" />
         </div>
       </div>
 
       <div className="px-4">
-        <div className="grid grid-cols-4 gap-x-2 gap-y-1.5" data-tour="shortcuts">
+        <div className="grid grid-cols-4 gap-x-2 gap-y-1.5">
           {shown.map((action) => {
             const Icon = action.icon;
             return (
@@ -189,7 +168,8 @@ function CardsPanel({
             <Search size={20} strokeWidth={2} aria-hidden />
           </HeroButton>
         </div>
-        <div className="flex items-center pr-2">
+        <div className="flex items-center gap-2 pr-2">
+          <GuideButton title="Home" />
           <ProfilePhoto user={user} />
         </div>
       </div>

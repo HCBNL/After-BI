@@ -5,9 +5,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Moon, Search, Sun } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Search } from 'lucide-react';
 import { useShell } from '@/components/layout/ShellContext';
-import { setStoredTheme } from '@/lib/theme';
 import { actionsForRole, resolveTo } from '@/lib/tiles';
 import { monthPosition } from '@/lib/month';
 import { cn } from '@/lib/cn';
@@ -19,10 +18,8 @@ import { KpiGlassGrid } from './HomeSlides';
 import { BrandBars } from './HomeArt';
 import { OrgPlanBadge } from '@/components/brand/PlanBadge';
 import { displayName, greeting, ProfilePhoto } from './HomeHero';
+import { GuideButton } from '@/components/guide/PageGuide';
 import { dateLocale } from '@/lib/locale';
-
-const HERO_ICON =
-  'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/[0.12] text-white transition-colors hover:bg-white/20 active:bg-white/25';
 
 /** "Sunday, 20 September", in Lagos. */
 function todayLine(): string {
@@ -32,31 +29,6 @@ function todayLine(): string {
     month: 'long',
     timeZone: 'Africa/Lagos',
   }).format(new Date());
-}
-
-/** Light or dark in one press, dressed for the panel. Follows the theme however it was changed. */
-export function HeroThemeButton() {
-  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
-
-  useEffect(() => {
-    const root = document.documentElement;
-    const watcher = new MutationObserver(() => setDark(root.dataset.theme === 'dark'));
-    watcher.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-    return () => watcher.disconnect();
-  }, []);
-
-  const label = dark ? 'Switch to light mode' : 'Switch to dark mode';
-  return (
-    <button
-      type="button"
-      onClick={() => setStoredTheme(dark ? 'light' : 'dark')}
-      aria-label={label}
-      title={label}
-      className={HERO_ICON}
-    >
-      {dark ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
-    </button>
-  );
 }
 
 /**
@@ -110,7 +82,7 @@ function DeskTiles({ role }: { role: Role }) {
   const actions = useMemo(() => actionsForRole(role).filter((a) => !a.soon), [role]);
   return (
     <>
-    <div className="grid grid-cols-6 gap-x-3 gap-y-2 xl:grid-cols-8" data-tour="shortcuts">
+    <div className="grid grid-cols-6 gap-x-3 gap-y-2 xl:grid-cols-8">
       {actions.map((action, i) => {
         const Icon = action.icon;
         return (
@@ -160,6 +132,7 @@ export function DeskHero({
       <div className="px-5 pt-6">
         <div className="flex items-center justify-between gap-4">
           <p className="text-body font-medium text-white/65">{today}</p>
+          <GuideButton title="Home" />
         </div>
 
         <div className="mt-4 flex items-center gap-5">
@@ -216,7 +189,7 @@ export function DeskShortcuts({ role }: { role: Role }) {
         </button>
       </div>
 
-      <div className="mt-3 grid grid-cols-4 gap-2 xl:grid-cols-8" data-tour="shortcuts">
+      <div className="mt-3 grid grid-cols-4 gap-2 xl:grid-cols-8">
         {actions.map((action, i) => {
           const Icon = action.icon;
           return (

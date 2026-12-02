@@ -7,7 +7,7 @@
 import { useSelfPhoto } from '@/lib/selfPhoto';
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ComponentType } from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui';
@@ -15,7 +15,6 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { HomeChooser } from '@/components/home/HomeChooser';
 import { useAuth } from '@/context/AuthContext';
 import { RemindersProvider } from '@/context/RemindersContext';
-import { TourProvider } from '@/context/TourContext';
 import { actionsForRole, resolveTo, PORTAL_ROOT } from '@/lib/tiles';
 import { fullName } from '@/lib/roles';
 import { useEntitlements } from '@/lib/plans';
@@ -45,6 +44,17 @@ export function Chrome({
   const photo = useSelfPhoto(user);
   const navigate = useNavigate();
   const location = useLocation();
+  const navType = useNavigationType();
+  /*
+   * Every new page opens at its top, panel and title in view. Without this a
+   * page kept the scroll of the one before, so a long list left you landing
+   * in the middle of the next screen. Back and forward (POP) keep the browser's
+   * own memory of where you were.
+   */
+  useEffect(() => {
+    if (navType === 'POP') return;
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  }, [location.pathname, navType]);
   const { heading, panel } = usePageHeading();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -108,7 +118,6 @@ export function Chrome({
   return (
     <ShellProvider value={shell}>
       <RemindersProvider>
-      <TourProvider>
       <div className="flex min-h-dvh surface-page">
         <NavRail role={role} person={user} orgName={orgName} onSignOut={() => void handleSignOut()} />
 
@@ -211,7 +220,6 @@ export function Chrome({
         {/* Language, balances, theme and home screen: one floating button, bottom right. */}
         <QuickDial />
       </div>
-      </TourProvider>
       </RemindersProvider>
     </ShellProvider>
   );
