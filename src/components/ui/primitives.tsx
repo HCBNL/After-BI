@@ -252,6 +252,9 @@ export function Badge({
 
 /* Form fields */
 
+/** Hints this short show as text beside the label instead of behind an (i). */
+const SHORT_HINT = 32;
+
 function Label({
   children,
   htmlFor,
@@ -277,7 +280,13 @@ function Label({
        * the labels never lined up. A hint answers a question somebody has once;
        * it does not need to be on screen for everybody who already knows.
  */}
-      {hint && <Hint label={typeof children === 'string' ? `About ${children}` : 'About this field'}>{hint}</Hint>}
+      {/*
+       * A few words ("Optional", "Days", "One per line") read faster as a quiet
+       * note after the label than behind an (i) nobody will tap. Only a real
+       * explanation goes behind the (i); the page guide carries the rest.
+       */}
+      {hint && hint.length <= SHORT_HINT && <span className="truncate text-caption font-normal text-muted">{hint}</span>}
+      {hint && hint.length > SHORT_HINT && <Hint label={typeof children === 'string' ? `About ${children}` : 'About this field'}>{hint}</Hint>}
     </label>
   );
 }

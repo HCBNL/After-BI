@@ -3,10 +3,11 @@
  *
  *   One card    a page with a single thing to know: its artwork, a title, the
  *               text and OK.
- *   A story     a page with more: full screen slides in the theme colour that
- *               play on their own, with a bar per slide at the top. Tap the
- *               right of the screen for the next, the left for the one before,
- *               hold anywhere to pause. Arrow keys, space and Esc on a laptop.
+ *   A story     a page with more: full screen slides in the theme colour, on
+ *               a phone and a laptop alike, that play on their own, with a
+ *               bar per slide at the top. Tap the right for the next, the left
+ *               for the one before, hold to pause; or use Back, Pause and Next
+ *               at the foot. Arrow keys, space and Esc on a laptop.
  *
  * It replaced the first-time tour, which walked people round the home screen
  * once and was never seen again. This is there on every page, whenever it is
@@ -14,7 +15,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Info, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Info, Pause, Play, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { IconArt } from '@/components/ui/IconArt';
 import { Button } from '@/components/ui';
@@ -201,20 +202,20 @@ function GuideStory({ title, slides, onClose }: { title: string; slides: GuideSl
 
   const slide = slides[index];
   return (
-    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 backdrop-blur-sm animate-fade-in lg:p-6">
+    <div className="fixed inset-0 z-[95] animate-fade-in">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={`About ${title}`}
-        className="relative flex h-full w-full select-none flex-col overflow-hidden text-white lg:h-[min(86vh,780px)] lg:max-w-[440px] lg:rounded-[32px] lg:shadow-pop"
+        className="relative flex h-full w-full select-none flex-col overflow-hidden text-white"
         style={{ background: 'linear-gradient(180deg, color-mix(in oklab, var(--hero) 92%, #ffffff) 0%, var(--hero) 45%, color-mix(in oklab, var(--hero) 78%, #000000) 100%)' }}
       >
         {/* the artwork, half off the bottom corner, turning slowly */}
-        <div className="pointer-events-none absolute -bottom-24 -right-24 opacity-70">
+        <div className="pointer-events-none absolute -bottom-24 -right-24 opacity-70 lg:-bottom-32 lg:-right-32">
           <IconArt id={action?.id ?? title} size={320} variant="glass" spin />
         </div>
 
-        <div className="relative z-10 px-5 pt-[calc(var(--safe-top,0px)+14px)] lg:pt-5">
+        <div className="relative z-10 mx-auto w-full max-w-[720px] px-5 pt-[calc(var(--safe-top,0px)+14px)] lg:pt-8">
           <div className="flex gap-1.5" aria-hidden>
             {slides.map((_, i) => (
               <span key={i} className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/30">
@@ -231,11 +232,11 @@ function GuideStory({ title, slides, onClose }: { title: string; slides: GuideSl
         </div>
 
         {/* the slide; the whole area is the tap target */}
-        <div className="relative z-0 flex-1 px-6 pt-2" onPointerDown={down} onPointerUp={up} onPointerLeave={() => window.clearTimeout(holdTimer.current)}>
+        <div className="relative z-0 mx-auto w-full max-w-[720px] flex-1 px-6 pt-2 lg:pt-10" onPointerDown={down} onPointerUp={up} onPointerLeave={() => window.clearTimeout(holdTimer.current)}>
           <div key={index} className="animate-fade-in">
             <p className="text-caption font-bold uppercase tracking-[0.14em] text-white/60">{`${index + 1} of ${slides.length}`}</p>
-            <h2 className="mt-2 font-display text-[2.15rem] font-extrabold leading-[1.05] tracking-[-0.03em]">{slide.title}</h2>
-            <p className="mt-4 text-[1.1rem] leading-relaxed text-white/85">{slide.body}</p>
+            <h2 className="mt-2 font-display text-[2.15rem] font-extrabold leading-[1.05] tracking-[-0.03em] lg:text-[2.75rem]">{slide.title}</h2>
+            <p className="mt-4 text-[1.1rem] leading-relaxed text-white/85 lg:text-[1.25rem]">{slide.body}</p>
           </div>
           {(hint || paused) && (
             <span className="pointer-events-none absolute left-1/2 top-[48%] -translate-x-1/2 whitespace-nowrap rounded-full bg-black/25 px-6 py-3.5 text-label font-medium text-white/85 backdrop-blur-sm">
@@ -244,13 +245,24 @@ function GuideStory({ title, slides, onClose }: { title: string; slides: GuideSl
           )}
         </div>
 
-        {last && (
-          <div className="relative z-10 px-6 pb-[calc(var(--safe-bottom,0px)+24px)] lg:pb-7">
-            <button type="button" onClick={onClose} className="h-[52px] w-full rounded-full bg-white text-body font-bold text-[color:var(--hero)] transition-opacity hover:opacity-90">
+        {/* Back, pause and next, for anyone who would rather press than tap. */}
+        <div className="relative z-10 mx-auto flex w-full max-w-[720px] items-center gap-3 px-6 pb-[calc(var(--safe-bottom,0px)+24px)] lg:pb-10">
+          <button type="button" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Previous" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 disabled:opacity-40">
+            <ChevronLeft size={22} aria-hidden />
+          </button>
+          <button type="button" onClick={() => setPaused((p) => !p)} aria-label={paused ? 'Play' : 'Pause'} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25">
+            {paused ? <Play size={20} aria-hidden /> : <Pause size={20} aria-hidden />}
+          </button>
+          {last ? (
+            <button type="button" onClick={onClose} className="h-12 flex-1 rounded-full bg-white text-body font-bold text-[color:var(--hero)] transition-opacity hover:opacity-90">
               Got it
             </button>
-          </div>
-        )}
+          ) : (
+            <button type="button" onClick={() => go(index + 1)} className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-white text-body font-bold text-[color:var(--hero)] transition-opacity hover:opacity-90">
+              Next <ChevronRight size={18} aria-hidden />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

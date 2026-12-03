@@ -48,9 +48,18 @@
  * cannot be clipped by an ancestor because it is not inside one. `align` is
  * still accepted so no call site breaks, but it is only a starting preference
  * now, not a promise.
+ *
+ * WHY IT IS PORTALLED TO THE PAGE BODY
+ *
+ * `fixed` is only fixed to the window when no ancestor has a transform, a
+ * filter or `contain`. A dialog that slides in has a transform, so inside an
+ * Edit dialog the panel was fixed to the dialog instead: placed in the wrong
+ * spot and cut off by the dialog's edge. Rendering it into `document.body`
+ * takes it out of every ancestor, so the measurement is always true.
  */
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Info, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
@@ -109,12 +118,24 @@ export function Hint({
     const onScroll = () => place();
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', onScroll);
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('keydown', onKey);
+    /* Escape closes the note only, not the dialog it sits in: caught first, then stopped. */
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      setOpen(false);
+    };
+    /* A tap anywhere else puts it away. */
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (!panel.current?.contains(t) && !btn.current?.contains(t)) setOpen(false);
+    };
+    window.addEventListener('keydown', onKey, true);
+    document.addEventListener('pointerdown', onDown, true);
     return () => {
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', onScroll);
-      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('pointerdown', onDown, true);
     };
   }, [open, place]);
 
@@ -138,7 +159,8 @@ export function Hint({
         <Info size={13} />
       </button>
 
-      {open && (
+      {open &&
+        createPortal(
         /*
          * Fixed, so opening it neither pushes the card's contents down nor
          * lets an ancestor with hidden overflow cut it off. `max-w` rather
@@ -155,7 +177,7 @@ export function Hint({
           role="note"
           style={{ top: at?.top ?? 0, left: at?.left ?? 0, visibility: at ? 'visible' : 'hidden' }}
           className={cn(
-            'fixed z-50 block w-max max-w-[min(19rem,calc(100vw-1.25rem))] rounded-xl border border-hairline',
+            'fixed z-[90] block w-max max-w-[min(19rem,calc(100vw-1.25rem))] rounded-xl border border-hairline',
             /* `text-left` explicitly: a Hint inside a centred block (an empty
                state) would otherwise inherit `text-center` and set its
                paragraph ragged on both edges, which is hard to read. */
@@ -171,8 +193,9 @@ export function Hint({
           >
             <X size={12} />
           </button>
-        </span>
-      )}
+        </span>,
+          document.body,
+        )}
     </span>
   );
 }

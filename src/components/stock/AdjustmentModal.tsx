@@ -146,7 +146,7 @@ export function AdjustmentModal({
       onClose={onClose}
       title="Stock adjustment request"
       description={preset?.count ? `From stock count ${preset.count.number}` : undefined}
-      note="Nothing changes in stock when you send this. It waits for a finance manager and an operations manager to both approve it, and only the second approval moves the balance. Every step is kept on the request and in the audit log."
+      note="Nothing changes until a finance manager and an operations manager both approve. The second approval moves the stock."
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
