@@ -168,7 +168,7 @@ export default function OrgCard({ embedded = false }: { embedded?: boolean } = {
       {!embedded && (
         <PageHeader
           title="My business card"
-        description={`Your card under ${orgName}’s name and logo. Scanning its code opens your contact with your photo, ready to save. Print it at 85 × 55 mm, the standard card size.`}
+        description={`Your card under ${orgName}’s name. Its code opens your contact, ready to save. Print at 85 × 55 mm.`}
         />
       )}
       {missing && user && (

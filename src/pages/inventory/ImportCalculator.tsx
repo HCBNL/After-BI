@@ -159,8 +159,7 @@ export function ImportCalculator() {
           <div className="mb-3 flex items-center gap-1.5">
             <h3 className={heading}>Supplier price (one unit)</h3>
             <Hint label="About the supplier price">
-              Price for a single unit, even on a 20,000 unit order. Everything below is worked out per unit. Your rates,
-              steps and profit are remembered on this phone and in your account, so next time you only type this price.
+              Price of one unit. Your rates and steps are remembered, so next time you only type this.
             </Hint>
             <SegmentedControl
               size="sm"
@@ -229,9 +228,7 @@ export function ImportCalculator() {
           <div className="mb-3 flex items-center gap-1.5">
             <h3 className={heading}>Costs to bring it to Nigeria</h3>
             <Hint label="About the cost steps">
-              Each step works on the total above it, in order. × multiple: freight at ×2.5 turns ₦1,000 into ₦2,500. %:
-              delivery at 10% adds a tenth of the running total. ₦ per unit: a fixed amount you have already divided out,
-              such as ₦100 of other expenses per unit.
+              Each step works on the total above it. ×: multiplies. %: adds a share. ₦ per unit: adds a fixed amount.
             </Hint>
           </div>
           <ol className="space-y-2.5">
@@ -302,8 +299,7 @@ export function ImportCalculator() {
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h3 className={heading}>Your profit</h3>
             <Hint label="About profit">
-              On cost adds the percent to your cost: 100% on ₦1,000 sells at ₦2,000. Margin is the share of the selling
-              price that is profit: 50% on ₦1,000 sells at ₦2,000.
+              On cost: 100% on ₦1,000 sells at ₦2,000. Margin: 50% on ₦1,000 sells at ₦2,000.
             </Hint>
             <SegmentedControl
               size="sm"
@@ -346,8 +342,7 @@ export function ImportCalculator() {
           <div className="mb-3 flex items-center gap-1.5">
             <h3 className={heading}>Bargain</h3>
             <Hint label="About bargaining">
-              Type the price the Nigerian market will pay for one unit. It works backwards through your costs and profit
-              to the most you can pay the supplier.
+              Type what the market pays for one unit. It works back to the most you can pay the supplier.
             </Hint>
           </div>
           <Input

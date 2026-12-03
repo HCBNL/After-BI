@@ -55,7 +55,7 @@ export default function StaffCard() {
     <>
       <PageHeader
         title="My business card"
-        description="A contact card anyone can open on their phone, with buttons to call you, WhatsApp you or save your number. The details travel in the link, so nothing is stored."
+        description="A contact card with buttons to call, WhatsApp or save your number. Nothing is stored."
       />
       {missing && (
         <Alert tone="warning" className="mb-4">

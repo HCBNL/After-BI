@@ -452,7 +452,7 @@ function RaiseReturnModal({
       open={open}
       onClose={onClose}
       title="Raise a return"
-      note="This is how damage, shortages and expiry are settled: the goods come back and a credit is raised. Nothing moves in stock until somebody receives them at a depot."
+      note="Settles damage, shortages and expiry with a credit. Stock moves only when a depot receives the goods."
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>

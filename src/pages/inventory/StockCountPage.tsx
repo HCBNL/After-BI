@@ -92,7 +92,7 @@ function CountList({ onOpen }: { onOpen: (id: string) => void }) {
     <div>
       <PageHeader
         title="Stock count"
-        description="Count a depot by scanning the AfterBI sticker on each carton. A count is a report: it never changes stock. Its variance shows what the system held against what was found."
+        description="Scan each carton’s sticker. A count changes no stock; it shows the variance."
         actions={
           canStart && (
             <Button
@@ -182,7 +182,7 @@ function CountList({ onOpen }: { onOpen: (id: string) => void }) {
         onClose={() => setStarting(false)}
         title="Start a stock count"
         size="sm"
-        note="AfterBI notes what the system holds in this depot right now; the count is measured against that. Counters will not see the system's figures while they count. Only one count can be open in a depot at a time."
+        note="Counted against what the system holds now. Counters do not see those figures. One open count per depot."
         footer={
           <>
             <Button variant="ghost" onClick={() => setStarting(false)} disabled={busy}>

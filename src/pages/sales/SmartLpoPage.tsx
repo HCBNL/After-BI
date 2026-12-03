@@ -202,7 +202,7 @@ export default function SmartLpoPage() {
     <div>
       <PageHeader
         title="Smart LPO"
-        description="Paste an order as it was sent, or snap a photo of it. The items are matched to your products and priced, ready to check and export. Nothing is kept unless you save it."
+        description="Paste an order or snap a photo. Items are matched and priced, ready to check. Nothing is kept unless you save."
       />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">

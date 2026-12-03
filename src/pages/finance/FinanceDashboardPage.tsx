@@ -103,8 +103,7 @@ export default function FinanceDashboardPage() {
               <div className="mt-6 flex items-center gap-1.5">
                 <p className="text-label text-muted">Net sales</p>
                 <Hint label="About net sales">
-                  What was invoiced in the period, less credit notes (price adjustments) and credit for returns. The
-                  value of what was really sold.
+                  Invoiced, less credit notes and returns: what was really sold.
                 </Hint>
               </div>
               <div className="flex flex-wrap items-end justify-between gap-4">

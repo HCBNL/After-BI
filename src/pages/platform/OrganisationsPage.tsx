@@ -264,7 +264,7 @@ function NewOrgModal({ onClose, onCreated }: { onClose: () => void; onCreated: (
         <Field label="Organisation name" required>
           <Input value={name} onChange={(e) => setName(e.target.value)} disabled={orgMade} placeholder="Bella Foods Ltd" />
         </Field>
-        <Field label="Organisation ID" required hint="Permanent. Lower case letters, numbers and hyphens.">
+        <Field label="Organisation ID" required hint="Permanent">
           <Input
             value={slug}
             onChange={(e) => {
@@ -290,7 +290,7 @@ function NewOrgModal({ onClose, onCreated }: { onClose: () => void; onCreated: (
           </Field>
         </div>
 
-        <Field label="Plan" hint="Decides the badge everyone in the organisation sees, and which features start locked. You can change both later.">
+        <Field label="Plan">
           <PlanPicker value={plan} onChange={setPlan} disabled={orgMade} />
         </Field>
 
@@ -306,8 +306,7 @@ function NewOrgModal({ onClose, onCreated }: { onClose: () => void; onCreated: (
             <span className="inline-flex items-center gap-1.5">
               Demonstration organisation
               <Hint label="About demonstration organisations">
-                It fills itself with a whole business (catalogue, depots, distributors, six months of trading) the
-                first time its administrator signs in, and adds sign-ins for a rep, a depot and a distributor.
+                Fills itself with a sample business the first time its admin signs in, with test sign ins.
               </Hint>
             </span>
           </span>
@@ -428,7 +427,7 @@ function TenantModal({
           <Input type="date" value={renewsAt} onChange={(e) => setRenewsAt(e.target.value)} />
         </Field>
 
-        <Field label="Plan" hint="The verification badge everyone in this organisation sees beside their name. Choosing a plan resets the locked features to that plan's defaults.">
+        <Field label="Plan">
           <PlanPicker
             value={plan}
             allowNone

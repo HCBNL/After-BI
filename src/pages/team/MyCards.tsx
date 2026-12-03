@@ -29,7 +29,7 @@ export default function MyCards() {
     <>
       <PageHeader
         title="My cards"
-        description="Your staff ID card and your business card come from the same details. Set your position, location and phone on the ID card tab and both cards use them. Each one downloads as a print-ready PDF."
+        description="Both cards use the details on the ID card tab. Each downloads as a print ready PDF."
       />
       <SegmentedControl
         className="mb-5"

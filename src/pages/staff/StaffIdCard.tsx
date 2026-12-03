@@ -127,7 +127,7 @@ export default function StaffIdCard() {
     <>
       <PageHeader
         title="My ID card"
-        description="Your AfterBI staff ID, front and back, signed by the CEO. Download it and print at 100%, or take the card-size PDF to a print shop. Your photo is not uploaded anywhere."
+        description="Your AfterBI staff ID, front and back. Print at 100%. Your photo is not uploaded anywhere."
       />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
         <div className="space-y-5">

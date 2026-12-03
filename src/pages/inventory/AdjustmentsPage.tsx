@@ -100,7 +100,7 @@ export default function AdjustmentsPage() {
     <div>
       <PageHeader
         title="Stock adjustments"
-        description="Corrections to a stock balance. Each one needs a finance approval AND an operations approval; the second one moves the stock. Until then the balance is untouched."
+        description="Corrections to stock. Finance and operations both approve; the second approval moves it."
         actions={
           canRaise && (
             <Button size="sm" icon={<Plus size={16} />} onClick={() => setRaising(true)}>

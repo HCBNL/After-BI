@@ -173,7 +173,7 @@ export default function LeadsPage() {
     <div>
       <PageHeader
         title="Leads"
-        description={`Businesses being followed up before they become customers. Log every visit, call and message on the lead's trail; when it is ready to buy, ask for it to be confirmed and a manager opens its customer account. A lead not confirmed within ${LEAD_LIFETIME_DAYS} days is due to be removed.`}
+        description={`Businesses being followed up. Log every visit and call; when ready, ask to confirm them as a customer. Unconfirmed leads go after ${LEAD_LIFETIME_DAYS} days.`}
         actions={
           <Button size="sm" icon={<Plus size={16} />} onClick={() => setEditing('new')}>
             New lead

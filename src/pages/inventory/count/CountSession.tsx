@@ -287,7 +287,7 @@ export function CountSession({ countId, onBack }: { countId: string; onBack: () 
     <div>
       <PageHeader
         title={stockCount.number}
-        description="A stock count is a report. Counting changes no stock. When it is closed, the variance shows what the system held against what was found, and any correction goes through a stock adjustment that finance and operations both approve."
+        description="Counting changes no stock. Corrections go through an adjustment that finance and operations approve."
         actions={
           <div className="flex flex-wrap gap-2">
             {canSeeVariance && (
@@ -555,7 +555,7 @@ function ProductFinder({
               <ProductShot src={p.imageUrl} alt="" width={36} className="h-9 w-9 shrink-0 border border-hairline" rounded="rounded-lg" imgClassName="p-0.5" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-label font-semibold text-primary">{p.name}</p>
-                <p className="truncate text-caption text-muted">{[p.packSize, piecesOf(p) > 1 ? `${piecesOf(p)} units per carton` : null].filter(Boolean).join(' · ')}</p>
+                <p className="truncate text-caption text-muted">{[p.packSize, piecesOf(p) > 1 && !(p.packSize ?? '').includes(String(piecesOf(p))) ? `${piecesOf(p)} units per carton` : null].filter(Boolean).join(' · ')}</p>
               </div>
             </button>
           </li>

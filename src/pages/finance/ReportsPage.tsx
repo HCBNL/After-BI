@@ -281,8 +281,7 @@ export default function ReportsPage() {
           <p className="mt-3 flex items-center gap-1.5 text-label text-secondary">
             One line per depot and SKU code: what left on fulfilled orders that month, less returns received, valued net of credit notes.
             <Hint label="About the FounderBell file">
-              The columns are Warehouse, SKU code, Product, Quantity and Value (NGN), exactly what FounderBell reads. Depot names must
-              match the branch names or codes in FounderBell, and SKU codes must match FounderBell's products.
+              Columns FounderBell reads as they are. Depot names and SKU codes must match FounderBell.
             </Hint>
           </p>
         )}
@@ -291,9 +290,7 @@ export default function ReportsPage() {
           <p className="mt-3 flex items-center gap-1.5 text-label text-secondary">
             Every invoice issued and every payment or credit received that month, for FounderBell's books.
             <Hint label="About the receivables file">
-              Each row carries AfterBI's own id, so FounderBell books it once however often the file is imported. Invoices voided and
-              payments reversed that month are written with their status, so FounderBell undoes them too. Each invoice carries the cost of its
-              goods at the latest landed cost in Costing, so FounderBell books cost of sales with the sale. Download it as an admin.
+              Every invoice, payment and return of the month, with cost of sales. FounderBell books each once. Download as an admin.
             </Hint>
           </p>
         )}
@@ -302,8 +299,7 @@ export default function ReportsPage() {
           <p className="mt-3 flex items-center gap-1.5 text-label text-muted">
             Stock on hand is as of right now.
             <Hint label="About the stock export">
-              It is a snapshot, so it has no date range. For stock movement over a period, export the ledger
-              from the Movements screen.
+              A snapshot with no date range. For movement over time, use Movements.
             </Hint>
           </p>
         )}
@@ -313,8 +309,7 @@ export default function ReportsPage() {
             Download CSV
           </Button>
           <Hint label="About the file">
-            The file opens in Excel, Google Sheets or LibreOffice. Naira figures are plain numbers
-            with no currency symbol, so they can be summed without cleaning.
+            Opens in Excel or Google Sheets. Amounts are plain numbers, ready to sum.
           </Hint>
         </div>
 

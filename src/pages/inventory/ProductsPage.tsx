@@ -369,7 +369,7 @@ function ProductModal({
               placeholder="Beverages"
             />
           </Field>
-          <Field label="Sold per" required hint="A unit is one single item; a carton is the box units come in">
+          <Field label="Sold per" required>
             <Select value={normaliseUnit(draft.unit)} onChange={(e) => set('unit', e.target.value)}>
               <option value="Per carton">Per carton</option>
               <option value="Per unit">Per unit</option>
@@ -395,8 +395,7 @@ function ProductModal({
           <legend className="mb-2 flex items-center gap-1.5 text-label font-semibold text-secondary">
             Price by tier
             <Hint label="About tier pricing">
-              Leave a tier blank and that tier cannot order this product at all. That is usually what
-              you want for a line only one channel carries.
+              Leave a tier blank and that tier cannot order this product.
             </Hint>
           </legend>
 
@@ -427,7 +426,7 @@ function ProductModal({
                 ? 'Like Logistics: no quantity, never in stock, always orderable.'
                 : 'Goods: counted in stock and checked when an order is fulfilled.'
             }
-            hint="Turn this on for Logistics, delivery or any charge that is not goods. It never counts in inventory or stock value, is never checked or deducted when an order is fulfilled, and can always be added to an order. Whoever raises the order types its price and a note on the line (for example Lagos to Kano). Tier prices above are optional for a service: if set, they are the starting price."
+            hint="For delivery or any charge that is not goods. Never counted as stock. Type its price on the order line."
           />
         </div>
 
@@ -449,15 +448,14 @@ function ProductModal({
             <legend className="flex items-center gap-1.5 px-1 text-label font-semibold text-secondary">
               Product details
               <Hint label="About product details">
-                What a sales rep is asked after the price. Everything here appears on the product sheet in the catalogue,
-                except the sales note, which is folded away because that sheet is shown to customers.
+                Shown on the catalogue sheet, except the sales note, which customers do not see.
               </Hint>
             </legend>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Pack size" hint="As people say it">
                 <Input value={draft.packSize ?? ''} onChange={(e) => set('packSize', e.target.value)} placeholder="144 units per carton" />
               </Field>
-              <Field label="Units per carton" hint="How many single units fill one carton">
+              <Field label="Units per carton">
                 <Input
                   type="number"
                   inputMode="numeric"
@@ -521,11 +519,7 @@ function ProductModal({
             <legend className="flex items-center gap-1.5 px-1 text-label font-semibold text-secondary">
               Pictures
               <Hint label="About product pictures">
-                The cover is the one the catalogue shows, so make it the clearest shot of the
-                product on its own. The others are opened from the product sheet, which is what a
-                member of staff turns round to show a customer: use them for the back of the pack,
-                the colourways, or the item in use. Photographs are resized on delivery, so a
-                customer on a phone never downloads the full file.
+                The cover is the catalogue photo: make it the clearest. Use the others for the back, colours or the item in use.
               </Hint>
             </legend>
 

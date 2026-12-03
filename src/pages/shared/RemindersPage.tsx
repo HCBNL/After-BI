@@ -125,7 +125,7 @@ export default function RemindersPage() {
           checked={notify}
           onChange={(next) => void setNotify(next)}
           label="Tell me on this device"
-          hint="Raises a browser notification when something new appears while you are working elsewhere. It checks itself every 15 minutes while open."
+          hint="Shows a browser notification when something new arrives. Checks every 15 minutes while open."
         />
       </div>
 

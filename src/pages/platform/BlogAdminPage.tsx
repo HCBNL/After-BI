@@ -126,7 +126,7 @@ export default function BlogAdminPage() {
     <div>
       <PageHeader
         title="Blog"
-        description="Every article on the public blog. Write one here, save it as a draft, and publish when it is ready: it appears on afterbi.com/blog straight away."
+        description="Every blog article. Save as a draft, then publish to afterbi.com/blog."
         actions={
           <Button icon={<Plus size={16} />} onClick={() => setDraft(blank())}>
             New article
@@ -284,7 +284,7 @@ function Writer({ initial, isNew, taken, onDone }: { initial: OwnPost; isNew: bo
     <div>
       <PageHeader
         title={isNew ? 'New article' : 'Edit article'}
-        description="Write in plain text. A blank line starts a new paragraph; ## starts a heading; - starts a bullet; 1. a numbered step; > a pulled out note. **bold** and [link text](/blog/another-article) work inside any line."
+        description="Plain text. Blank line: new paragraph. ## heading, - bullet, 1. step, > note, **bold**, [text](/link)."
         actions={
           <>
             <Button variant="outline" onClick={onDone}>

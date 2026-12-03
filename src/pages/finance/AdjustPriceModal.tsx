@@ -168,7 +168,7 @@ export function AdjustPriceModal({
       onClose={onClose}
       size="lg"
       title="Adjust price"
-      note="For goods already delivered and not fully paid. The order and invoice stay as issued; the new price is recorded on a numbered credit note that comes off what the customer owes."
+      note="For delivered goods not fully paid. The new price goes on a credit note."
       footer={
         issued ? (
           <>

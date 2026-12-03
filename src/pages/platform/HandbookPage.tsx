@@ -81,7 +81,7 @@ export default function HandbookPage() {
     <div>
       <PageHeader
         title={`Handbook ${year}`}
-        description="Our brand card for companies coming on board: the product, the prices and how we start. Download it as a PDF and send it."
+        description="Our brand card for new companies: product, prices and how we start. Download as PDF."
         actions={
           <Button size="sm" icon={<Download size={15} />} loading={Boolean(busy)} onClick={() => void download()}>
             {busy ?? 'Download PDF'}

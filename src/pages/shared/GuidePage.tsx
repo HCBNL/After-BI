@@ -44,7 +44,7 @@ export default function GuidePage() {
     <div>
       <PageHeader
         title="Help"
-        description="How to do anything in AfterBI, step by step, and what every role is for. Every screen also has its own short guide behind the (i) at its top right."
+        description="How to do anything in AfterBI, step by step. Every screen also has its own (i) guide."
       />
 
       {/* ----------------------------------------------------------- ask */}

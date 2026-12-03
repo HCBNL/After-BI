@@ -420,7 +420,7 @@ function RaiseInvoiceModal({
       open={open}
       onClose={onClose}
       title="Raise an invoice"
-      note="From a fulfilled order. The lines and the total are copied onto the invoice, so it keeps saying what it said today whatever happens to the order later."
+      note="Copies the fulfilled order onto the invoice, so it never changes later."
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>

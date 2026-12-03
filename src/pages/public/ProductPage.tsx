@@ -21,7 +21,7 @@ export default function ProductPage() {
     <PublicShell>
       <Seo
         title="Platform"
-        description="Pipeline, order management, inventory, fulfilment, billing, credit, channel intelligence, analytics and workflow automation on one platform."
+        description="Sales, orders, stock, billing, credit and analytics on one platform."
         path="/features"
         jsonLd={{ '@context': 'https://schema.org', '@graph': [breadcrumbJsonLd('/features', 'Platform')] }}
       />

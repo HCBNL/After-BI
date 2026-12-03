@@ -161,9 +161,7 @@ function SectionsEditor({ value, onChange }: { value: string[]; onChange: (next:
       <legend className="flex items-center gap-1.5 px-1 text-label font-semibold text-secondary">
         Sections and rows
         <Hint label="About sections and rows">
-          How this depot's floor is marked out. Each section has a number and its rows run from A to the letter you
-          choose. A stock count asks for the section, then the row, so anyone can walk straight to where stock was
-          counted.
+          Each section has rows from A to the letter you choose. Counts ask for section and row, so stock is easy to find.
         </Hint>
       </legend>
       <div className="mt-2 flex items-center justify-between gap-3">

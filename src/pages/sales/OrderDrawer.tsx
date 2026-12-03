@@ -412,8 +412,7 @@ export function OrderDrawer({
             <h3 className="mb-2 flex items-center gap-1.5 text-micro font-semibold uppercase tracking-[0.12em] text-muted">
               {order.lines.length === 1 ? '1 line' : `${count(order.lines.length)} lines`}
               <Hint label="About these prices">
-                Prices are as they were when this order was raised, not today's. Every line carries
-                the price its tier had on the day, so the order keeps saying what it said then.
+                Prices as they were when the order was raised, not today’s.
               </Hint>
             </h3>
 

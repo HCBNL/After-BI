@@ -332,7 +332,7 @@ function TargetModal({
       open
       onClose={onClose}
       title={target.id ? 'Edit target' : 'Set a target'}
-      description="Measured on sales invoiced in the month (accrual): an invoice counts the day it is issued, whether or not it is paid yet."
+      description="Counts sales invoiced in the month, paid or not."
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>

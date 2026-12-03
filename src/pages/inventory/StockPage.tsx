@@ -426,7 +426,7 @@ function MovementModal({
       open={open}
       onClose={onClose}
       title={position ? 'Stock movement' : 'Add stock to a depot'}
-      note="Every movement is written to the ledger with the balance it left behind. Nothing here can be edited afterwards. A mistake is corrected with a second movement."
+      note="Every movement is logged with its balance and cannot be edited. Fix mistakes with a new movement."
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>

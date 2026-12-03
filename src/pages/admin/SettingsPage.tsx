@@ -222,16 +222,16 @@ export default function SettingsPage() {
               <Field label="Tax ID" hint="Required on Nigerian invoices">
                 <Input value={draft.taxId ?? ''} onChange={(e) => set('taxId', e.target.value)} />
               </Field>
-              <Field label="RC number" hint="Company registration number. Shown on Company info and staff ID cards.">
+              <Field label="RC number">
                 <Input value={draft.rcNumber ?? ''} onChange={(e) => set('rcNumber', e.target.value)} placeholder="RC 1234567" />
               </Field>
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
-            <Field label="Website" hint="Shown on Company info, business cards and ID cards.">
+            <Field label="Website">
               <Input value={draft.website ?? ''} onChange={(e) => set('website', e.target.value)} placeholder="www.yourcompany.com" />
             </Field>
-            <Field label="Logo URL" hint="Or paste the address of a logo already online. The copy button copies the address of the logo you uploaded.">
+            <Field label="Logo URL" hint="Or paste a logo’s web address">
               <Input
                 value={draft.logoUrl ?? ''}
                 onChange={(e) => set('logoUrl', e.target.value)}
@@ -247,7 +247,6 @@ export default function SettingsPage() {
               <ImagePicker
                 kind="logo"
                 label="Logo"
-                hint="On printed documents, Company info, staff ID cards and business cards. Tap the box to upload or change it."
                 value={draft.logoUrl ?? ''}
                 onChange={(url) => set('logoUrl', url)}
                 fill
@@ -256,14 +255,13 @@ export default function SettingsPage() {
               <ImagePicker
                 kind="logo"
                 label="Signature for ID cards"
-                hint="A clear signature on a white background, printed on the back of every staff ID card. Tap the box to upload or change it."
                 value={draft.signatureUrl ?? ''}
                 onChange={(url) => set('signatureUrl', url)}
                 fill
                 height={158}
               />
               <div className="flex flex-col justify-between gap-4 sm:col-span-2 lg:col-span-1">
-              <Field label="ID cards are signed by" hint="Name printed under the signature on staff ID cards.">
+              <Field label="ID cards are signed by">
                 <Input value={draft.signatoryName ?? ''} onChange={(e) => set('signatoryName', e.target.value)} placeholder="Full name" />
               </Field>
               <Field label="Their title">
@@ -278,7 +276,6 @@ export default function SettingsPage() {
             */}
             <Field
               label="Brand colour"
-              hint="This colours the header on your printed invoices and statements. It does not change the app itself. The interface stays one design, so that every contrast pair in it is one somebody has checked."
             >
               <div className="flex items-center gap-3">
                 <input
@@ -304,10 +301,7 @@ export default function SettingsPage() {
           <div className="flex items-center gap-1.5">
             <h2 className="text-title font-semibold text-primary">Bank accounts and documents</h2>
             <Hint label="About bank accounts">
-              These are printed on every proforma, invoice and statement, under a line saying that
-              money paid anywhere else is not recognised. Paying an account that turns out to belong
-              to somebody else is the commonest fraud in this trade, and it works because the invoice
-              is the only thing the payer checks. Nothing is printed unless you enter it here.
+              Printed on every proforma, invoice and statement, with a note that payment elsewhere is not recognised. This guards against payment fraud.
             </Hint>
           </div>
 
@@ -385,7 +379,7 @@ export default function SettingsPage() {
             <Divider />
 
             <div className="grid gap-4 lg:grid-cols-[3fr_1fr]">
-            <Field label="Invoice footer" hint="One line under the totals, such as payment terms, a thank you or a returns policy.">
+            <Field label="Invoice footer">
               <Textarea
                 rows={2}
                 value={draft.invoiceFooter ?? ''}
@@ -393,7 +387,7 @@ export default function SettingsPage() {
               />
             </Field>
 
-            <Field label="Proforma validity" hint="How many days a quoted price is honoured for. Printed on the proforma.">
+            <Field label="Proforma validity">
               <Input
                 type="number"
                 min={1}
@@ -413,7 +407,6 @@ export default function SettingsPage() {
             <div className="grid gap-4 lg:grid-cols-2">
             <Field
               label="Approval threshold"
-              hint="Orders at or above this figure need a signature. Zero means none do."
             >
               <Input
                 type="number"
@@ -430,7 +423,7 @@ export default function SettingsPage() {
                   : 'Every order is approved the moment it is raised.'}
               </p>
             </Field>
-            <Field label="Default depot" hint="Where an order is fulfilled from unless another is chosen">
+            <Field label="Default depot">
               <Select
                 value={draft.defaultWarehouseId ?? ''}
                 onChange={(e) => set('defaultWarehouseId', e.target.value)}
@@ -446,7 +439,7 @@ export default function SettingsPage() {
             </div>
 
             <div className="grid gap-6 lg:grid-cols-2">
-            <Field label="Who signs" hint="Any one of them can approve. Tick nobody and your super admin signs.">
+            <Field label="Who signs">
               <Checklist
                 items={APPROVER_ROLES.map((r) => ({ id: r, label: ROLE_LABEL[r] }))}
                 value={draft.approverRoles ?? []}
@@ -462,7 +455,6 @@ export default function SettingsPage() {
 
             <Field
               label="Who can adjust prices"
-              hint="These roles get a price box on every order line, to give a customer a better price than the tier. The list price stays on the order and the discount prints on the proforma and invoice. Your super admin always can; distributors never can."
             >
               <Checklist
                 items={PRICE_EDIT_ROLES.map((r) => ({ id: r, label: ROLE_LABEL[r] }))}
@@ -497,7 +489,7 @@ export default function SettingsPage() {
               checked={draft.setupComplete ?? false}
               onChange={(next) => set('setupComplete', next)}
               label="Hide the setup checklist"
-              hint="Switch this on once you are set up, or if you do things differently. It hides the list on every administrator's home screen."
+              hint="Hides the setup list from every administrator’s home screen."
             />
             </div>
           </div>
@@ -508,8 +500,7 @@ export default function SettingsPage() {
           <div className="flex items-center gap-1.5">
             <h2 className="text-title font-semibold text-primary">Reminders</h2>
             <Hint label="About reminders">
-              How long something may wait before the Reminders screen says so. Everyone sees only their own:
-              signatures waiting on them, their accounts, their depots. Nothing is emailed to anybody.
+              How long something can wait before Reminders flags it. Each person sees only their own.
             </Hint>
           </div>
           <p className="mt-1 text-label text-secondary">How long things may wait before they are flagged.</p>
@@ -536,7 +527,7 @@ export default function SettingsPage() {
             <div className="flex items-center gap-1.5">
               <h2 className="text-title font-semibold text-primary">Demonstration</h2>
               <Hint label="About the demonstration">
-                Everything in it is live: raise an order, approve it, fulfil it from a depot, add a person. Rename the organisation above to the company you are presenting to and the whole app, and every printed document, follows.
+                A live demo. Rename the organisation above and the whole app and its documents follow.
               </Hint>
             </div>
             <>
@@ -579,8 +570,7 @@ export default function SettingsPage() {
                     Add this week of activity
                   </Button>
                   <Hint label="About adding activity">
-                    Run this before a presentation if the organisation was filled a while ago. It adds fresh
-                    sell-out and two new orders, one of them waiting for your signature.
+                    Run before a presentation to add fresh sales and two new orders.
                   </Hint>
                 </div>
             </>

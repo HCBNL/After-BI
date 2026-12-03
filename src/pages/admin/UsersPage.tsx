@@ -339,7 +339,7 @@ function MemberModal({
                 )}
               </>
             )}
-            <Field label="Position" hint="Printed on their ID and business card, e.g. Managing Director.">
+            <Field label="Position">
               <Input value={position} onChange={(e) => setPosition(e.target.value)} placeholder={ROLE_LABEL[role]} maxLength={40} disabled={!(canIdentity || canOwnCard)} />
             </Field>
             <Field label="Phone">

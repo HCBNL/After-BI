@@ -855,7 +855,7 @@ function StaffRow({ person, onSaved }: { person: Person; onSaved: () => void }) 
           checked={autoPresent}
           onChange={setAutoPresent}
           label="No clock in needed"
-          hint="Every working day from resumption counts as present unless you mark a day absent. For drivers, field reps or anyone who cannot clock in."
+          hint="Every working day counts as present unless marked absent. For drivers and field reps."
         />
       </div>
       <div className="mt-3 flex justify-end">
@@ -1075,7 +1075,7 @@ function Costs({ period, all, onChanged }: { period: PayPeriod; all: Cost[]; onC
           <p className="text-lead font-bold tabular text-primary">{naira(total)}</p>
         </div>
         {month.length === 0 ? (
-          <EmptyState icon={<Receipt size={22} />} title="No running costs" description="Rent, diesel, internet, vehicle repairs: anything the business pays besides salaries. The Payroll tab adds them to the month's total cost." />
+          <EmptyState icon={<Receipt size={22} />} title="No running costs" description="Anything the business pays besides salaries. Payroll adds it to the month’s cost." />
         ) : (
           <ul className="divide-y divide-[var(--border-hairline)]">
             {month.map((c) => (
@@ -1283,10 +1283,10 @@ function PaySettings({ value, onSaved }: { value: HrSettings; onSaved: () => voi
     <Card>
       <form onSubmit={(e) => void save(e)} className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Salary day of the month" hint="If it lands on a day off or holiday, pay moves to the working day before.">
+          <Field label="Salary day of the month">
             <Input type="number" min={1} max={31} value={payDay} onChange={(e) => setPayDay(e.target.value)} />
           </Field>
-          <Field label="Cycle starts on day" hint="1 means the calendar month. 24 means the 24th of last month to the 23rd of this month, so no day is counted twice.">
+          <Field label="Cycle starts on day" hint="1 means the calendar month">
             <Input type="number" min={1} max={28} value={cycleStart} onChange={(e) => setCycleStart(e.target.value)} />
           </Field>
         </div>
@@ -1305,7 +1305,7 @@ function PaySettings({ value, onSaved }: { value: HrSettings; onSaved: () => voi
 
         <Field
           label="Count everyone present up to"
-          hint="For the time before clocking in started: every working day up to this date counts as present, from each person's resumption date. Clear it to switch it off."
+          hint="Every working day up to this date counts as present. Clear it to switch off."
         >
           <Input type="date" value={autoUntil} onChange={(e) => setAutoUntil(e.target.value)} />
         </Field>

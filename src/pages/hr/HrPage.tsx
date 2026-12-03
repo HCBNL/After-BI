@@ -105,7 +105,7 @@ export default function HrPage() {
     <div className="space-y-5">
       <PageHeader
         title="My pay"
-        description={`Each month covers ${cycleWords(base.data.settings.cycleStart)}, Monday to ${saturday ? 'Saturday' : 'Friday'} only. Salary is paid on the ${ordinal(base.data.settings.payDay)}, or the working day before if that is a day off or holiday. Your monthly salary divided by the working days is your daily rate; every day you clock in earns it. Bonuses are added and deductions taken off.`}
+        description={`Each month covers ${cycleWords(base.data.settings.cycleStart)}, Monday to ${saturday ? 'Saturday' : 'Friday'}. Paid on the ${ordinal(base.data.settings.payDay)}. Each day you clock in earns your daily rate.`}
       />
 
       <PayCycle period={period} holidays={holidaySet} today={today} saturday={saturday} />

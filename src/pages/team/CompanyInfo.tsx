@@ -99,7 +99,7 @@ export default function CompanyInfo() {
     <div className="space-y-5">
       <PageHeader
         title="Company info"
-        description={`${name} does not recognise payment into any other account, whoever asks. If someone sends different details, check here first.`}
+        description={`${name} accepts payment into these accounts only. If anyone sends other details, check here.`}
       />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">

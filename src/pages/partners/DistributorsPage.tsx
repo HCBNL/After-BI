@@ -349,14 +349,14 @@ function DistributorModal({
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Registered business name" hint="The name on their CAC certificate, if it differs from the trading name above. Printed on proformas, invoices and statements for accountability.">
+          <Field label="Registered business name" hint="If different from the trading name">
             <Input
               value={draft.registeredName ?? ''}
               onChange={(e) => set('registeredName', e.target.value)}
               placeholder="As on the CAC certificate"
             />
           </Field>
-          <Field label="CAC number" hint="RC number for a limited company, BN number for a business name. Printed on proformas, invoices and statements.">
+          <Field label="CAC number" hint="RC or BN number">
             <Input
               value={draft.cacNumber ?? ''}
               onChange={(e) => set('cacNumber', e.target.value.toUpperCase())}
@@ -374,7 +374,7 @@ function DistributorModal({
           </Field>
         </div>
 
-        <Field label="Address" hint="Shop number, street, market or area and town, for example Shop 12, Main Market, Onitsha. The state below is added after it on every proforma, invoice and statement.">
+        <Field label="Address">
           <Textarea
             rows={2}
             value={draft.address ?? ''}
@@ -384,7 +384,7 @@ function DistributorModal({
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="State" hint="Feeds the coverage map on Analytics, and is printed after the address on proformas, invoices and statements.">
+          <Field label="State">
             <StateSelect value={draft.location ?? ''} onChange={(next) => set('location', next)} />
           </Field>
           <Field

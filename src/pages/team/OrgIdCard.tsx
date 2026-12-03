@@ -262,7 +262,7 @@ export default function OrgIdCard({ embedded = false }: { embedded?: boolean } =
       {!embedded && (
         <PageHeader
           title="My ID card"
-        description={`Your ${orgName} staff ID card, front and back. Download it and print at 100%, or take the card size PDF to a print shop. Your photo is not uploaded anywhere.`}
+        description={`Your ${orgName} staff ID, front and back. Print at 100%. Your photo is not uploaded anywhere.`}
         />
       )}
       {isAdmin && (!settings?.logoUrl || !settings?.signatoryName) && (

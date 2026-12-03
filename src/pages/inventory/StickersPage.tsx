@@ -111,7 +111,7 @@ export default function StickersPage() {
     <div>
       <PageHeader
         title="Stickers"
-        description="The barcode on each product's cartons. A stock count scans it to open the product. It only works inside AfterBI, for this company: any other scanner reads letters that mean nothing."
+        description="The barcode on each carton. Only AfterBI can read it."
         actions={
           <Button size="sm" icon={<Printer size={16} />} onClick={() => print(goods.filter((p) => picked.has(p.id)))} disabled={!picked.size}>
             {picked.size ? `Print ${count(total)}` : 'Print'}

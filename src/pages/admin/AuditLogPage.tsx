@@ -64,7 +64,7 @@ export default function AuditLogPage() {
     <div>
       <PageHeader
         title="Audit log"
-        description="Who made each major decision, and when: payments corrected or reversed, invoices edited or voided, credit notes, approvals and rejections, returns, credit limits, roles, products and prices, leave, and leads confirmed as customers. Nothing here can be edited or deleted."
+        description="Who made each major decision, and when. Nothing here can be edited or deleted."
       />
 
       <Select value={area} onChange={(e) => setArea(e.target.value as typeof area)} className="w-full sm:w-auto sm:min-w-[13rem]" aria-label="Filter by area">

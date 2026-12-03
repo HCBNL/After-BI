@@ -396,7 +396,6 @@ export default function ProfilePage() {
           art="colour"
           tone="pink"
           label="Colour"
-          hint="Blue, red, green, or any colour you pick. Buttons stay green."
           below={<AccentPicker />}
         />
         <SettingsRow
@@ -404,7 +403,6 @@ export default function ProfilePage() {
           art="language"
           tone="teal"
           label="Language"
-          hint="The whole app changes, including menus and messages."
           right={
             <Select
               aria-label="Language"
@@ -428,7 +426,6 @@ export default function ProfilePage() {
           art="home-screen"
           tone="green"
           label="Home screen"
-          hint="Tiles or cards: what you see first on this device."
           right={
             <Button variant="outline" size="sm" onClick={openHomeChooser}>
               Change

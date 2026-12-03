@@ -187,7 +187,7 @@ export default function InvitePage() {
               <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
             </Field>
             {needsEmployeeCode(role) && (
-              <Field label="Employee code" hint="Assigned in order of joining, ending in the role.">
+              <Field label="Employee code">
                 <p className="flex h-11 items-center rounded-xl surface-sunken px-3.5 text-body font-semibold tracking-wide text-primary">
                   {employeeCode || '…'}
                 </p>
@@ -271,16 +271,16 @@ export default function InvitePage() {
             </Field>
             {role !== 'distributor' && (
               <>
-                <Field label="Position" hint="Printed on their ID and business card. Only you can change it later.">
+                <Field label="Position">
                   <Input value={position} onChange={(e) => setPosition(e.target.value)} placeholder={ROLE_LABEL[role]} maxLength={40} />
                 </Field>
-                <Field label="Location" hint="Head office or one of your depots.">
+                <Field label="Location">
                   <LocationSelect value={location} onChange={setLocation} />
                 </Field>
               </>
             )}
 
-            <Field label="Password" required hint="At least six characters. They can change it later.">
+            <Field label="Password" required hint="At least six characters">
               <div className="flex gap-2">
                 <Input value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" />
                 <Button
