@@ -51,6 +51,12 @@ export const ROLES = [
   'warehouse_manager',
   'finance_manager',
   'operations_manager',
+  /*
+   * Turns approved orders into delivery notes: enters what the warehouse
+   * actually supplied, line by line. Sees orders, stock and accounts; moves
+   * no money and signs no orders.
+   */
+  'sales_support',
   'agent',
   /*
    * Runs people rather than money: attendance, reissues, leave and the
@@ -93,6 +99,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   warehouse_manager: 'Warehouse manager',
   finance_manager: 'Finance manager',
   operations_manager: 'Operations manager',
+  sales_support: 'Sales support',
   agent: 'AfterBI staff',
   hr: 'HR officer',
 };
@@ -108,6 +115,7 @@ export const ROLE_SHORT: Record<Role, string> = {
   warehouse_manager: 'Warehouse',
   finance_manager: 'Finance',
   operations_manager: 'Operations',
+  sales_support: 'Sales support',
   agent: 'AfterBI staff',
   hr: 'HR',
 };
@@ -435,6 +443,24 @@ export interface Order extends AmendmentTrail {
   fulfilledBy?: string;
   /** The delivery note's own number, given when the goods leave: `DN202610001`. */
   deliveryNumber?: string;
+  fulfilledByName?: string;
+
+  /*
+   * WHAT WAS ORDERED VERSUS WHAT WENT OUT.
+   *
+   * The warehouse supplies what it has, which can be less than was ordered.
+   * When the delivery note is saved, `lines` and `total` become what was
+   * actually supplied (so sales, stock, the invoice, analytics and FounderBell
+   * all count only that), and the order as approved is kept here, untouched.
+   * The order then closes: whatever was not supplied is never billed, and any
+   * money the customer paid ahead stays on their account for a fresh order.
+   * Absent on orders fulfilled in full before this existed.
+   */
+  ordered?: { lines: OrderLine[]; total: number; grossTotal?: number; discountTotal?: number };
+  /** Units supplied for each line of `ordered.lines`, in the same order. */
+  supplied?: number[];
+  /** `ordered.total` minus `total`: the value not supplied and not billed. */
+  shortTotal?: number;
 
   /* Pulled back out of the approval queue by whoever raised it. Every
      signature is cleared at the same time: see `recallOrder`. */
@@ -874,9 +900,40 @@ export interface CreditNote {
   createdAt: string;
 }
 
+/**
+ * Money received from a customer onto their account, before or after it is
+ * owed: a transfer sent ahead of an order, or a payment against what they owe.
+ *
+ * Finance records it once. It is then drawn on, oldest first, by every
+ * invoice on the account: the open ones straight away, and each new one the
+ * moment its delivery note is saved. What has not been drawn yet is the
+ * customer's balance on account, shown on their statement and when an order
+ * is processed. Each draw is a `Payment` carrying this receipt's id.
+ */
+export interface Receipt {
+  id: string;
+  /** `RC202612001`: year, month, count that month. */
+  receiptNumber: string;
+  distributorId: string;
+  distributorName: string;
+  amount: number;
+  /** How much of it invoices have drawn so far. `amount - applied` is still on account. */
+  applied: number;
+  method: 'transfer' | 'cash' | 'cheque' | 'card';
+  reference?: string;
+  paidOn: string;
+  recordedBy: string;
+  recordedByName: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export interface Payment {
   id: string;
   invoiceId: string;
+  /** Drawn from money on account: the receipt it came from. */
+  receiptId?: string;
+  receiptNumber?: string;
   invoiceNumber: string;
   distributorId: string;
   amount: number;

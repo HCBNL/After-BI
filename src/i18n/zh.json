@@ -5194,5 +5194,17 @@
 "1 means the calendar month": "1 表示自然月",
 "At least six characters": "至少六个字符",
 "Permanent": "永久",
-"Or paste a logo’s web address": "或粘贴标志的网址"
+"Or paste a logo’s web address": "或粘贴标志的网址",
+"Sales support": "销售支持",
+"Receive payment": "收款",
+"Save delivery note": "保存送货单",
+"Ordered": "订购",
+"Supplied": "实发",
+"In depot": "库存",
+"Not supplied, not billed": "未发货，不开票",
+"Supplied and invoiced": "已发货并开票",
+"Ordered and supplied": "订购与实发",
+"On account (paid ahead)": "账户余额（预付）",
+"Monthly sales": "月度销售",
+"Invoices and payments": "发票与收款"
 }

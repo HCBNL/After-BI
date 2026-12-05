@@ -193,7 +193,7 @@ function AdminOnly({ children }: { children: React.ReactNode }) {
 /* role bundles */
 
 const OFFICE: Role[] = ['super_admin', 'admin', 'staff'];
-const OPS: Role[] = ['warehouse_manager', 'operations_manager'];
+const OPS: Role[] = ['warehouse_manager', 'operations_manager', 'sales_support'];
 /** Same as `HR_OFFICERS` in lib/hr.ts and lib/tiles.ts, and `hrOfficer()` in the rules. */
 const HR_OFFICERS: Role[] = ['super_admin', 'admin', 'finance_manager', 'hr'];
 

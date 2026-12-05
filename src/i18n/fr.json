@@ -5194,5 +5194,17 @@
 "1 means the calendar month": "1 = le mois civil",
 "At least six characters": "Au moins six caractères",
 "Permanent": "Permanent",
-"Or paste a logo’s web address": "Ou collez l'adresse web d'un logo"
+"Or paste a logo’s web address": "Ou collez l'adresse web d'un logo",
+"Sales support": "Support commercial",
+"Receive payment": "Recevoir un paiement",
+"Save delivery note": "Enregistrer le bon de livraison",
+"Ordered": "Commandé",
+"Supplied": "Livré",
+"In depot": "En dépôt",
+"Not supplied, not billed": "Non livré, non facturé",
+"Supplied and invoiced": "Livré et facturé",
+"Ordered and supplied": "Commandé et livré",
+"On account (paid ahead)": "Sur le compte (payé d’avance)",
+"Monthly sales": "Ventes mensuelles",
+"Invoices and payments": "Factures et paiements"
 }

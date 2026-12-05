@@ -187,7 +187,7 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
         setCheckedAt(new Date());
         return { orders: [], invoices: [], stock: [], returns: [], sales: [], adjustments: [] };
       }
-      const ops = isAdmin(role) || ['staff', 'operations_manager', 'warehouse_manager'].includes(role);
+      const ops = isAdmin(role) || ['staff', 'operations_manager', 'warehouse_manager', 'sales_support'].includes(role);
       const [orders, invoices, stock, returns, sales, adjustments] = await Promise.all([
         listOrders({ distributorId: scope, max: 300 }),
         listInvoices({ distributorId: scope, max: 300 }),
