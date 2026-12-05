@@ -396,6 +396,15 @@ export interface Order extends AmendmentTrail {
   /** Who last set an adjusted price on this order. */
   priceAdjustedBy?: string;
   /**
+   * A price on some line differs from the system (list) price, down or up.
+   * Such an order always needs a signature before it can be fulfilled.
+   */
+  priceChanged?: boolean;
+  /** How much the changed lines come to below the system price (a positive number). */
+  priceBelow?: number;
+  /** How much the changed lines come to above the system price. */
+  priceAbove?: number;
+  /**
    * Price adjustments after the order went out: one entry per credit note,
    * written in the same transaction that issues the note (see
    * `issueCreditNote`). `lines` and `total` stay exactly as approved; what the
