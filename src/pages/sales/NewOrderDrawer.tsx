@@ -199,11 +199,14 @@ export function NewOrderDrawer({
     [prices, listFor],
   );
 
+  /** A price that can stand: above zero for goods; for Logistics (a service) any amount but zero, so −₦1,500 can come off the order. */
+  const priceOk = (product: Product, value: number) => (product.service ? Number.isFinite(value) && value !== 0 : value > 0);
+
   const setPrice = (product: Product, raw: string) =>
     setPrices((current) => {
       const next = { ...current };
       const value = Number(raw);
-      if (raw.trim() === '' || !(value > 0) || kobo(value) === listFor(product.id, product)) delete next[product.id];
+      if (raw.trim() === '' || !priceOk(product, value) || kobo(value) === listFor(product.id, product)) delete next[product.id];
       else next[product.id] = kobo(value);
       return next;
     });
@@ -255,9 +258,13 @@ export function NewOrderDrawer({
 
   const submit = async (send: boolean) => {
     if (!user || !distributor || !chosen.length) return;
-    const unpriced = chosen.find((line) => !(priceFor(line.product.id, line.product) > 0));
+    const unpriced = chosen.find((line) => !priceOk(line.product, priceFor(line.product.id, line.product)));
     if (unpriced) {
       toast.warning(`Put a price on ${unpriced.product.name}`, 'Type the price per unit on that line, then try again.');
+      return;
+    }
+    if (total < 0) {
+      toast.warning('The order comes to less than nothing', 'A minus Logistics amount cannot be more than the goods on the order.');
       return;
     }
     setBusy(true);
@@ -503,14 +510,14 @@ export function NewOrderDrawer({
                             <input
                               type="number"
                               inputMode="decimal"
-                              min={0}
+                              min={product.service ? undefined : 0}
                               step="any"
                               key={`${product.id}-${prices[product.id] ?? 'list'}`}
                               defaultValue={unitPrice}
                               aria-label={`Price per unit of ${product.name}`}
                               onBlur={(e) => {
                                 const value = Number(e.target.value);
-                                if (!(value > 0)) e.target.value = String(listPrice);
+                                if (!priceOk(product, value)) e.target.value = String(listPrice);
                                 setPrice(product, e.target.value);
                               }}
                               onKeyDown={(e) => {

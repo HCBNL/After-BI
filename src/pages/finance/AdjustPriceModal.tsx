@@ -81,7 +81,8 @@ export function AdjustPriceModal({
       const key = `${line.productId}-${index}`;
       const typed = prices[key];
       const next = typed === undefined || typed.trim() === '' ? current : kobo(Number(typed));
-      const valid = Number.isFinite(next) && next >= 0 && next <= current;
+      /* Untouched is always fine, a minus Logistics line included; a new price runs from zero up to the current one. */
+      const valid = next === current || (Number.isFinite(next) && next >= 0 && next <= current);
       return { key, line, current, next: valid ? next : current, invalid: !valid, credit: valid ? kobo((current - next) * line.quantity) : 0 };
     });
   }, [invoice, earlier, prices]);
