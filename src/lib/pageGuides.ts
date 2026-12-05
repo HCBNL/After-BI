@@ -73,8 +73,13 @@ export const PAGE_GUIDES: Record<string, GuideSlide[]> = {
   ],
   Reports: [
     { title: 'Download your data', body: 'Pick a report and a period, then download. Files open in Excel or Google Sheets.' },
-    { title: 'For FounderBell', body: 'Monthly sales feeds FounderBell’s income and stock. Invoices and payments feeds its books, with cost of sales.' },
-    { title: 'Cost of sales', body: 'Comes from your costings, which only an admin can read. Download the books file as an admin.' },
+    { title: 'Files for FounderBell', body: 'They have their own page: Finance, For FounderBell. Files from here are not the ones FounderBell takes.' },
+  ],
+  'For FounderBell': [
+    { title: 'Download here, upload there', body: 'Pick the month (the one just closed is already picked), then download. In FounderBell, choose the file and import. Nothing to set.' },
+    { title: 'Monthly sales', body: 'What each depot sold. In FounderBell: Operations, Sold from AfterBI.' },
+    { title: 'Invoices and payments', body: 'For FounderBell’s books, with cost of sales. Download as an admin. In FounderBell: Books, Receivables.' },
+    { title: 'Not Analytics', body: 'The Analytics download is for reading, with shares and ranks. FounderBell turns it away.' },
   ],
   People: [
     { title: 'Everyone who signs in', body: 'Staff and distributor logins, with their role and status.' },

@@ -71,6 +71,7 @@ import {
   Scale,
   Barcode,
   Newspaper,
+  Send,
 } from 'lucide-react';
 import type { Role } from '@/types';
 import { isActionLocked } from './plans';
@@ -557,6 +558,15 @@ const ACTIONS: AppAction[] = [
     group: 'Finance',
   },
   {
+    id: 'founderbell',
+    label: 'For FounderBell',
+    description: 'The monthly files FounderBell takes exactly as they are: sales, invoices and payments, and products.',
+    icon: Send,
+    to: 'founderbell',
+    roles: MONEY,
+    group: 'Finance',
+  },
+  {
     id: 'reports',
     label: 'Reports',
     description: 'Sales, stock and debtors, as a spreadsheet, for whoever asked for it in Excel.',
@@ -669,6 +679,85 @@ const ACTIONS: AppAction[] = [
     group: 'Company',
   },
 ];
+
+/* section menus */
+
+/**
+ * Sections that open as their own page.
+ *
+ * The rail listed every screen of every section, which ran long. Now Sales,
+ * Stock, Finance, Team and Company are each one row that opens a page holding
+ * that section's screens, with the two this role opens most kept under it for
+ * one click. `quick` is in order of preference; the first two this role can
+ * open are kept. A section with only two screens or fewer stays as it was.
+ */
+export const SECTION: Partial<Record<ActionGroup, { slug: string; quick: string[] }>> = {
+  Sales: { slug: 'sales', quick: ['analytics', 'catalogue', 'leads', 'targets'] },
+  Stock: { slug: 'stock', quick: ['products', 'stock-count', 'stock', 'returns'] },
+  Finance: { slug: 'finance', quick: ['finance', 'invoices', 'statement'] },
+  Team: { slug: 'team', quick: ['hr', 'hr-manage', 'company-info', 'org-cards'] },
+  Company: { slug: 'company', quick: ['users', 'settings', 'setup'] },
+};
+
+const QUICK = 2;
+
+export interface MenuSection {
+  group: ActionGroup;
+  /** The row that opens the section's own page; absent when the section is short. */
+  page?: AppAction;
+  /** What the menu shows: the quick ones under `page`, or everything. */
+  items: AppAction[];
+  /** Everything in the section, for the section's page. */
+  all: AppAction[];
+}
+
+/** The menu for this role: sections in order, the long ones folded into their own page. */
+export function menuSections(role: Role): MenuSection[] {
+  return groupsForRole(role)
+    .map(({ group, actions }) => ({ group, actions: actions.filter((a) => !a.soon && a.id !== 'reminders') }))
+    .filter(({ actions }) => actions.length > 0)
+    .map(({ group, actions }) => {
+      const section = SECTION[group];
+      if (!section || actions.length <= QUICK) return { group, items: actions, all: actions };
+      const quick = section.quick
+        .map((id) => actions.find((a) => a.id === id))
+        .filter((a): a is AppAction => Boolean(a))
+        .slice(0, QUICK);
+      const page: AppAction = {
+        id: `section-${section.slug}`,
+        label: group,
+        description: actions.map((a) => a.label).join(', '),
+        icon: GROUP_ICON[group],
+        to: `menu/${section.slug}`,
+        roles: [role],
+        group,
+      };
+      return { group, page, items: quick, all: actions };
+    });
+}
+
+/** One section's page, by its address, if this role has it. */
+export function sectionBySlug(role: Role, slug: string): MenuSection | undefined {
+  return menuSections(role).find((s) => s.page && SECTION[s.group]?.slug === slug);
+}
+
+/**
+ * The menu row to light for an address: the screen itself when it is in the
+ * menu, otherwise the section page it lives in.
+ */
+export function menuRowFor(role: Role, pathname: string): string | undefined {
+  const here = pathname.replace(/\/+$/, '');
+  let best: { section: MenuSection; action: AppAction; to: string } | undefined;
+  for (const section of menuSections(role)) {
+    if (section.page && here === resolveTo(section.page, role)) return section.page.id;
+    for (const action of section.all) {
+      const to = resolveTo(action, role).split('?')[0];
+      if ((here === to || here.startsWith(`${to}/`)) && (!best || to.length > best.to.length)) best = { section, action, to };
+    }
+  }
+  if (!best) return undefined;
+  return best.section.items.includes(best.action) || !best.section.page ? best.action.id : best.section.page.id;
+}
 
 /* lookup */
 
