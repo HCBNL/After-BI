@@ -69,8 +69,13 @@ service cloud.firestore {
     /* Inside the business: every account, every record. */
     function insider(orgId) {
       return hasRole(orgId, [
-        'super_admin', 'admin', 'staff', 'finance_manager', 'operations_manager', 'warehouse_manager'
+        'super_admin', 'admin', 'staff', 'finance_manager', 'operations_manager', 'warehouse_manager', 'sales_support'
       ]);
+    }
+
+    /* Issues delivery notes. Mirrors DN_ROLES in src/lib/roles.ts. */
+    function issuesDN(orgId) {
+      return hasRole(orgId, ['super_admin', 'admin', 'operations_manager', 'warehouse_manager', 'sales_support']);
     }
 
     function isPartnerRole(orgId) {
@@ -147,7 +152,7 @@ service cloud.firestore {
           activeProfile()
           && profile().get('orgId', '') == resource.data.get('orgId', 'none')
           && (
-            role() in ['super_admin', 'admin', 'staff', 'finance_manager', 'operations_manager', 'warehouse_manager', 'hr']
+            role() in ['super_admin', 'admin', 'staff', 'finance_manager', 'operations_manager', 'warehouse_manager', 'sales_support', 'hr']
             || resource.data.get('role', '') in ['super_admin', 'admin', 'staff', 'finance_manager', 'operations_manager']
           )
         )
@@ -161,7 +166,7 @@ service cloud.firestore {
           && request.query.limit <= 500
           && resource.data.orgId == profile().get('orgId', '')
           && (
-            role() in ['super_admin', 'admin', 'staff', 'finance_manager', 'operations_manager', 'warehouse_manager', 'hr']
+            role() in ['super_admin', 'admin', 'staff', 'finance_manager', 'operations_manager', 'warehouse_manager', 'sales_support', 'hr']
             || resource.data.role in ['super_admin', 'admin', 'staff', 'finance_manager', 'operations_manager']
           )
         )
@@ -184,7 +189,7 @@ service cloud.firestore {
             && admin(request.resource.data.orgId)
             && request.resource.data.role in [
               'super_admin', 'admin', 'staff', 'sales_rep', 'distributor',
-              'warehouse_manager', 'finance_manager', 'operations_manager', 'hr'
+              'warehouse_manager', 'finance_manager', 'operations_manager', 'sales_support', 'hr'
             ]
             && (request.resource.data.role != 'super_admin' || role() == 'super_admin')
           )
@@ -483,11 +488,24 @@ service cloud.firestore {
       /* A super admin or admin can decide any pending order. */
       allow update: if resource.data.status == 'pending_approval' && admin(orgId);
 
+      /* The delivery note, in full: the order goes out as approved. */
       allow update: if resource.data.status == 'approved'
-        && hasRole(orgId, ['super_admin', 'admin', 'warehouse_manager', 'operations_manager'])
+        && issuesDN(orgId)
         && request.resource.data.status == 'fulfilled'
         && request.resource.data.total == resource.data.total
         && request.resource.data.lines == resource.data.lines;
+      /* The delivery note, short: what was supplied replaces the lines, and the
+         order as approved is kept, unchanged, beside it. Never more than ordered. */
+      allow update: if resource.data.status == 'approved'
+        && issuesDN(orgId)
+        && request.resource.data.status == 'fulfilled'
+        && request.resource.data.ordered.lines == resource.data.lines
+        && request.resource.data.ordered.total == resource.data.total
+        && request.resource.data.total <= resource.data.total
+        && request.resource.data.total >= 0
+        && request.resource.data.lines.size() <= resource.data.lines.size()
+        && request.resource.data.supplied.size() == resource.data.lines.size()
+        && request.resource.data.distributorId == resource.data.distributorId;
       allow update: if resource.data.status in ['approved', 'rejected', 'cancelled']
         && admin(orgId);
       /* A price adjustment (credit note) recorded on its order. Only the credit
@@ -527,6 +545,9 @@ service cloud.firestore {
       allow write: if hasRole(orgId, [
         'super_admin', 'admin', 'staff', 'warehouse_manager', 'operations_manager'
       ]);
+      /* Sales support takes stock out only by saving a delivery note. */
+      allow update: if hasRole(orgId, ['sales_support'])
+        && request.resource.data.quantity < resource.data.quantity;
       /* A finance manager moves stock only as the second signature on an adjustment. */
       allow write: if hasRole(orgId, ['finance_manager'])
         && applyingAdjustment(orgId, request.resource.data.get('lastAdjustmentId', ''));
@@ -536,6 +557,9 @@ service cloud.firestore {
        An ADJUSTMENT movement exists only as part of applying an approved
        stock adjustment (finance and operations both signed). */
     match /orgs/{orgId}/stockMovements/{movementId} {
+      allow create: if hasRole(orgId, ['sales_support'])
+        && request.resource.data.type == 'order_fulfilment'
+        && request.resource.data.direction == 'out';
       allow create: if hasRole(orgId, [
           'super_admin', 'admin', 'staff', 'warehouse_manager', 'operations_manager'
         ])
@@ -681,8 +705,21 @@ service cloud.firestore {
       allow read: if partnerOf(orgId, resource.data.distributorId);
       allow create: if hasRole(orgId, ['super_admin', 'admin', 'finance_manager'])
         && request.resource.data.amountPaid == 0;
+      /* Raised with its delivery note: for exactly what the fulfilled order says went out. */
+      allow create: if issuesDN(orgId)
+        && request.resource.data.amountPaid == 0
+        && request.resource.data.orderId is string
+        && get(/databases/$(database)/documents/orgs/$(orgId)/orders/$(request.resource.data.orderId)).data.status == 'fulfilled'
+        && get(/databases/$(database)/documents/orgs/$(orgId)/orders/$(request.resource.data.orderId)).data.total == request.resource.data.total
+        && get(/databases/$(database)/documents/orgs/$(orgId)/orders/$(request.resource.data.orderId)).data.distributorId == request.resource.data.distributorId;
       allow update: if hasRole(orgId, ['super_admin', 'admin', 'finance_manager'])
         && request.resource.data.total >= resource.data.amountPaid;
+      /* Money on account drawn against it: only what was paid and the status move. */
+      allow update: if issuesDN(orgId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['amountPaid', 'status', 'updatedAt'])
+        && request.resource.data.amountPaid > resource.data.amountPaid
+        && request.resource.data.amountPaid <= resource.data.total
+        && request.resource.data.status in ['part_paid', 'paid'];
       allow delete: if immutable();
     }
 
@@ -708,7 +745,15 @@ service cloud.firestore {
       allow create: if hasRole(orgId, ['super_admin', 'admin', 'finance_manager'])
         && request.resource.data.recordedBy == request.auth.uid
         && request.resource.data.amount > 0;
+      /* A draw on money the customer has on account, made when a delivery note is invoiced. */
+      allow create: if issuesDN(orgId)
+        && request.resource.data.recordedBy == request.auth.uid
+        && request.resource.data.amount > 0
+        && request.resource.data.receiptId is string
+        && exists(/databases/$(database)/documents/orgs/$(orgId)/receipts/$(request.resource.data.receiptId));
+      /* A draw on money on account is corrected on its receipt, never here. */
       allow update: if hasRole(orgId, ['super_admin', 'finance_manager'])
+        && resource.data.get('receiptId', '') == ''
         && resource.data.method != 'credit'
         && resource.data.get('reversed', false) == false
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -720,6 +765,21 @@ service cloud.firestore {
           (request.resource.data.get('reversed', false) == true && request.resource.data.amount == 0)
           || (request.resource.data.get('reversed', false) == false && request.resource.data.amount > 0)
         );
+      allow delete: if immutable();
+    }
+
+    /* Money received onto a customer's account. Recorded by finance, never
+       deleted; only how much of it invoices have drawn moves, upwards. */
+    match /orgs/{orgId}/receipts/{receiptId} {
+      allow read: if partnerOf(orgId, resource.data.distributorId);
+      allow create: if hasRole(orgId, ['super_admin', 'admin', 'finance_manager'])
+        && request.resource.data.recordedBy == request.auth.uid
+        && request.resource.data.amount > 0
+        && request.resource.data.applied == 0;
+      allow update: if (hasRole(orgId, ['super_admin', 'admin', 'finance_manager']) || issuesDN(orgId))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['applied', 'updatedAt'])
+        && request.resource.data.applied > resource.data.applied
+        && request.resource.data.applied <= resource.data.amount;
       allow delete: if immutable();
     }
 
