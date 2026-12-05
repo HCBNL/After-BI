@@ -11,7 +11,7 @@
  */
 import { isAdmin } from './roles';
 import { count, naira } from './format';
-import { orderNet } from './pricing';
+import { orderNet, priceShift } from './pricing';
 import type { Distributor, Invoice, Order, ReturnRecord, Role, Sale, StockAdjustment, StockPosition } from '@/types';
 import { ADJUSTMENT_SIGNERS, SIDE_LABEL, sidesToSign } from './adjustments';
 import type { Task } from './tasks';
@@ -179,13 +179,18 @@ export function baseReminders(input: ReminderInput): Reminder[] {
     if (order.status !== 'pending_approval') continue;
     if (!(order.approvers ?? []).includes(uid) && role !== 'super_admin') continue;
     const hours = hoursSince(order.createdAt);
-    if (hours < t.approvalHours) continue;
+    /* A changed price is told at once, with the change in it; anything else after the usual wait. */
+    const shift = priceShift(order.lines ?? []);
+    if (hours < t.approvalHours && !shift.changed) continue;
+    const moved = [shift.below > 0 ? `−${naira(shift.below)} below the system price` : '', shift.above > 0 ? `+${naira(shift.above)} above it` : '']
+      .filter(Boolean)
+      .join(', ');
     out.push({
       id: `approval:${order.id}`,
       key: 'approval-waiting',
       severity: hours >= t.approvalHours * 3 ? 'critical' : 'warning',
-      title: `${order.orderNumber} is waiting for your signature`,
-      detail: `${order.distributorName}, ${naira(orderNet(order))}, raised ${ageLabel(order.createdAt)}.`,
+      title: shift.changed ? `${order.orderNumber}: price changed, waiting for your signature` : `${order.orderNumber} is waiting for your signature`,
+      detail: `${order.distributorName}, ${naira(orderNet(order))}, raised ${ageLabel(order.createdAt)}.${moved ? ` ${moved}.` : ''}`,
       to: `${root}/approvals`,
       since: order.createdAt,
       days: Math.floor(hours / 24),

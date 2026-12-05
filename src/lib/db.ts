@@ -46,7 +46,7 @@ import { APPROVER_POOL } from './approvals';
 import { db } from './firebase';
 import { orgPath, requireOrg, TENANTS, type CollectionKey } from './tenant';
 import { nairaPlain, todayISO } from './format';
-import { kobo, summarise } from './pricing';
+import { kobo, priceShift, summarise } from './pricing';
 import { newCountCode } from './countCode';
 import { countUnit, normaliseUnit, piecesFromPack, piecesOf, stockFactor } from './packs';
 import type {
@@ -616,7 +616,11 @@ export async function createOrder(input: {
     grossTotal: kobo(priced.gross),
     discountTotal: kobo(priced.discount),
     discountNote: priced.discount > 0 ? input.discountNote?.trim() || null : null,
-    priceAdjustedBy: priced.discount > 0 ? authorName : null,
+    ...(() => {
+      /* Any price moved off the system price, down or up, for the approver to see. */
+      const shift = priceShift(lines);
+      return { priceChanged: shift.changed, priceBelow: shift.below, priceAbove: shift.above, priceAdjustedBy: shift.changed ? authorName : null };
+    })(),
     status,
     ...(status === 'approved' ? { approvedAt: serverTimestamp() } : {}),
     approvers: approvers.map((a) => a.uid),
@@ -1762,10 +1766,15 @@ export async function updateOrder(
       next.total = kobo(priced.net);
       next.grossTotal = kobo(priced.gross);
       next.discountTotal = kobo(priced.discount);
-      if (priced.discount <= 0) {
-        next.discountNote = null;
+      const shift = priceShift(lines);
+      const was = priceShift(order.lines);
+      next.priceChanged = shift.changed;
+      next.priceBelow = shift.below;
+      next.priceAbove = shift.above;
+      if (priced.discount <= 0) next.discountNote = null;
+      if (!shift.changed) {
         next.priceAdjustedBy = null;
-      } else if (Math.abs(priced.discount - before.discount) > 0.009) {
+      } else if (Math.abs(shift.below - was.below) > 0.009 || Math.abs(shift.above - was.above) > 0.009 || Math.abs(priced.discount - before.discount) > 0.009) {
         next.priceAdjustedBy = `${actor.firstName} ${actor.lastName}`;
       }
     }

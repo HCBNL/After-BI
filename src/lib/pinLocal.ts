@@ -9,8 +9,6 @@ export const PIN_LENGTH = 6;
 export const MAX_TRIES = 5;
 export const LOCK_CHOICES = [5, 15, 30, 60] as const;
 export const DEFAULT_MINUTES = 15;
-/** Away from the app (screen locked, another app) at least this long locks it on return. */
-export const AWAY_MS = 60_000;
 
 const ITERATIONS = 120_000;
 const EVENT = 'ab-lock-change';
@@ -98,7 +96,7 @@ export function hasPin(local: LocalLock): local is LocalLock & LockSettings {
   return Boolean(local.pinHash && local.salt);
 }
 
-/** Should this person's app be locked right now? */
+/** Should this person's app be locked right now? Idle for the chosen minutes, or locked by another tab. */
 export function shouldLock(local: LocalLock, now = Date.now()): boolean {
   if (!hasPin(local)) return false;
   if (local.locked) return true;
@@ -109,9 +107,11 @@ export function shouldLock(local: LocalLock, now = Date.now()): boolean {
 /* ------------------------------------------------- opening vs signing in */
 
 /*
- * The PIN is asked every time the app opens. The one exception is the moment
- * right after typing the password on this page load: that already proved who
- * this is. A module flag (not storage), so a reload counts as opening again.
+ * Only the chosen minutes decide. Opening the app again (a reload, a new tab,
+ * or a phone that closed it in the background) asks for the PIN only when the
+ * person has been idle that long, or this device has never seen them. Typing
+ * the password on this page load already proved who this is, so it never asks
+ * then. A module flag (not storage), so a reload is judged afresh.
  */
 let freshSignIn = false;
 export function markFreshSignIn(): void {

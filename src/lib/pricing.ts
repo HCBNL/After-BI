@@ -26,6 +26,32 @@ export function lineDiscount(line: Pick<OrderLine, 'listPrice' | 'unitPrice' | '
   return Math.max(0, listPriceOf(line) - line.unitPrice) * line.quantity;
 }
 
+/**
+ * How far one line's price moved from the system (list) price, signed: below
+ * is negative, above is positive. A service is priced per order, so it never
+ * counts as a change.
+ */
+export function lineChange(line: Pick<OrderLine, 'listPrice' | 'unitPrice' | 'quantity' | 'service'>): number {
+  if (line.service) return 0;
+  return kobo((line.unitPrice - listPriceOf(line)) * line.quantity);
+}
+
+/**
+ * Every price change on an order, for the approver: how much below the system
+ * price, how much above, and the two together. A rep who takes ₦5,000 down to
+ * ₦3,000 shows as ₦2,000 below; ₦3,000 up to ₦5,000, as ₦2,000 above.
+ */
+export function priceShift(lines: Pick<OrderLine, 'listPrice' | 'unitPrice' | 'quantity' | 'service'>[]): { below: number; above: number; net: number; changed: boolean } {
+  let below = 0;
+  let above = 0;
+  for (const l of lines) {
+    const c = lineChange(l);
+    if (c < 0) below += -c;
+    else above += c;
+  }
+  return { below: kobo(below), above: kobo(above), net: kobo(above - below), changed: below > 0 || above > 0 };
+}
+
 export interface PriceSummary {
   /** At list price. */
   gross: number;
@@ -41,7 +67,7 @@ export function summarise(lines: Pick<OrderLine, 'listPrice' | 'unitPrice' | 'qu
   return { gross: net + discount, discount, net };
 }
 
-/** Roles an organisation can allow to adjust prices. The super admin always can. */
+/** Roles an organisation can allow to adjust prices. The super admin and sales reps always can. */
 export const PRICE_EDIT_ROLES: Role[] = ['admin', 'finance_manager', 'operations_manager', 'staff', 'sales_rep'];
 
 /** Settings never saved: administrators only. */
@@ -49,7 +75,8 @@ const DEFAULT_PRICE_EDITORS: Role[] = ['admin'];
 
 export function mayAdjustPrice(role: Role | undefined, settings: Pick<OrgSettings, 'priceEditRoles'> | null | undefined): boolean {
   if (!role || role === 'distributor' || role === 'owner' || role === 'agent') return false;
-  if (role === 'super_admin') return true;
+  /* A salesperson can always set the price they agreed; any change goes to an approver (see priceShift). */
+  if (role === 'super_admin' || role === 'sales_rep') return true;
   return (settings?.priceEditRoles ?? DEFAULT_PRICE_EDITORS).includes(role);
 }
 
