@@ -26,7 +26,8 @@ export const PAGE_GUIDES: Record<string, GuideSlide[]> = {
     { title: 'From draft to delivered', body: 'Every purchase order, from draft to fulfilment, and who still has to sign before it can move.' },
     { title: 'Raising an order', body: 'Start a new order from the Catalogue. Pick the distributor and the prices follow their tier: OT, MT or SA.' },
     { title: 'Signing', body: 'Orders above the threshold set in Settings wait in Approvals. Any discount shows there, so it is seen before anyone signs.' },
-    { title: 'Fulfilled is final', body: 'Once the delivery note is issued, an order can never be edited, not even by the super admin. To reverse it, raise a return on the customer’s account.' },
+    { title: 'The delivery note', body: 'Sales support enters what the warehouse actually supplied. Only that leaves stock and is invoiced; the rest is not billed and the order closes.' },
+    { title: 'Final once saved', body: 'A delivery note can never be edited, not even by the super admin. To reverse goods, raise a return on the customer’s account.' },
   ],
   Catalogue: [
     { title: 'Your price list', body: 'Every product you sell, at the price for the tier you choose.' },

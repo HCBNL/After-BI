@@ -78,6 +78,16 @@ export function isOperations(role: Role): boolean {
   return role === 'warehouse_manager' || role === 'operations_manager' || isAdmin(role);
 }
 
+/**
+ * Issues delivery notes: enters what the warehouse actually supplied on an
+ * approved order. Sales support's job; operations and the warehouse can
+ * stand in. Mirrors `issuesDN()` in firestore.rules.
+ */
+export const DN_ROLES: Role[] = ['super_admin', 'admin', 'operations_manager', 'warehouse_manager', 'sales_support'];
+export function issuesDN(role: Role): boolean {
+  return DN_ROLES.includes(role);
+}
+
 /** Touches money: invoices, credit limits, payments. */
 export function isFinance(role: Role): boolean {
   return role === 'finance_manager' || isAdmin(role);

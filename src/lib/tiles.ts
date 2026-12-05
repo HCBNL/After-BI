@@ -172,10 +172,11 @@ const EVERYONE: Role[] = [
   'warehouse_manager',
   'finance_manager',
   'operations_manager',
+  'sales_support',
 ];
 
 /** On the payroll: everyone inside the business except distributors, who are customers. */
-const PAYROLL: Role[] = ['super_admin', 'admin', 'staff', 'sales_rep', 'warehouse_manager', 'finance_manager', 'operations_manager', 'hr'];
+const PAYROLL: Role[] = ['super_admin', 'admin', 'staff', 'sales_rep', 'warehouse_manager', 'finance_manager', 'operations_manager', 'sales_support', 'hr'];
 /**
  * Opens HR. Same list as `HR_OFFICERS` in lib/hr.ts and `hrOfficer()` in
  * firestore.rules: the managers see all of it, the `hr` role sees attendance,
@@ -375,7 +376,7 @@ const ACTIONS: AppAction[] = [
     description: 'Confirm what arrived, against what was sent. A shortage raises a return here.',
     icon: Truck,
     to: 'deliveries',
-    roles: ['super_admin', 'admin', 'distributor', 'warehouse_manager', 'operations_manager'],
+    roles: ['super_admin', 'admin', 'distributor', 'warehouse_manager', 'operations_manager', 'sales_support'],
     group: 'Daily',
   },
 
@@ -444,7 +445,7 @@ const ACTIONS: AppAction[] = [
     to: 'stock',
     /* Not distributors: depot stock is inside information, and the rules
        refuse it to a partner, so the tile only ever opened an empty screen. */
-    roles: OPS.concat('staff'),
+    roles: OPS.concat('staff', 'sales_support'),
     group: 'Stock',
   },
   {
@@ -583,7 +584,7 @@ const ACTIONS: AppAction[] = [
     description: 'Every trading partner: tier, territory, credit, and the people on the account.',
     icon: Building2,
     to: 'distributors',
-    roles: OFFICE.concat('operations_manager', 'finance_manager'),
+    roles: OFFICE.concat('operations_manager', 'finance_manager', 'sales_support'),
     group: 'Partners',
   },
 
@@ -796,6 +797,7 @@ export const PORTAL_ROOT: Record<Role, string> = {
   distributor: '/portal/partner',
   warehouse_manager: '/portal/operations',
   operations_manager: '/portal/operations',
+  sales_support: '/portal/operations',
   finance_manager: '/portal/finance',
   agent: '/portal/staff',
 };
@@ -886,6 +888,13 @@ export const BAR: Record<Role, BarSlot[]> = {
     { id: 'home', label: 'Home' },
     { id: 'orders', label: 'Orders' },
     { id: 'stock', label: 'Stock' },
+    { id: 'menu', label: 'Menu' },
+    { id: 'profile', label: 'Profile' },
+  ],
+  sales_support: [
+    { id: 'home', label: 'Home' },
+    { id: 'orders', label: 'Orders' },
+    { id: 'statement', label: 'Accounts' },
     { id: 'menu', label: 'Menu' },
     { id: 'profile', label: 'Profile' },
   ],

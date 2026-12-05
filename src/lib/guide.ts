@@ -146,6 +146,21 @@ export const ROLE_GUIDES: RoleGuide[] = [
     cannot: ['Change prices, credit or the debtors report. Those belong to finance and the office.'],
   },
   {
+    role: 'sales_support',
+    name: 'Sales support',
+    purpose: 'Turns approved orders into delivery notes, for what the warehouse actually supplied.',
+    responsibilities: [
+      'Process approved orders once the warehouse has picked them.',
+      'Enter what was supplied on each line, which can be less than ordered.',
+      'Print the delivery note to travel with the goods.',
+    ],
+    day: [
+      'Check Reminders: approved orders waiting for a delivery note.',
+      'Open each one, enter what went out and save. The invoice is raised with it.',
+    ],
+    cannot: ['Sign orders, change prices or record money. Those belong to the approvers and finance.'],
+  },
+  {
     role: 'operations_manager',
     name: 'Operations manager',
     purpose: 'Runs the flow from approved order to delivered carton across every depot.',
@@ -202,10 +217,10 @@ export interface HowTo {
 
 const ADMINS: Role[] = ['super_admin', 'admin'];
 const SIGNERS: Role[] = ['super_admin', 'admin', 'staff', 'finance_manager', 'operations_manager', 'warehouse_manager'];
-const DEPOT: Role[] = ['super_admin', 'admin', 'warehouse_manager', 'operations_manager'];
+const DEPOT: Role[] = ['super_admin', 'admin', 'warehouse_manager', 'operations_manager', 'sales_support'];
 const MONEY: Role[] = ['super_admin', 'admin', 'finance_manager'];
 const EVERYONE: Role[] = [
-  'super_admin', 'admin', 'staff', 'sales_rep', 'distributor', 'warehouse_manager', 'finance_manager', 'operations_manager', 'hr',
+  'super_admin', 'admin', 'staff', 'sales_rep', 'distributor', 'warehouse_manager', 'finance_manager', 'operations_manager', 'sales_support', 'hr',
 ];
 
 const HOW_TO: HowTo[] = [
@@ -269,15 +284,19 @@ const HOW_TO: HowTo[] = [
   },
   {
     id: 'fulfil-order',
-    title: 'Fulfil an approved order from a depot',
+    title: 'Issue a delivery note for an approved order',
     roles: DEPOT,
     keywords: ['dispatch', 'ship', 'deliver', 'send', 'pick', 'fulfill', 'release', 'goods out'],
     steps: [
       { text: 'Open Orders and tap the approved order.', to: 'orders' },
-      { text: 'Under Fulfil from a depot, choose the Depot the stock leaves from.' },
-      { text: 'Press Fulfil and confirm. Every line is deducted from that depot and written to the ledger.' },
+      { text: 'Under Delivery note, choose the Depot the stock leaves from.' },
+      { text: 'For each line, enter what the warehouse actually supplied. It starts at what the depot holds, up to what was ordered.' },
+      { text: 'Press Save delivery note and confirm. The supplied units leave stock, the invoice is raised for them, and the order closes.' },
     ],
-    tips: ['If any line is short, nothing is deducted at all. Add stock first, then fulfil.'],
+    tips: [
+      'Anything not supplied is not billed. Money the customer paid ahead stays on their account for a new order.',
+      'A saved delivery note can never be edited, by anyone.',
+    ],
   },
   {
     id: 'confirm-delivery',

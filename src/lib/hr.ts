@@ -49,7 +49,7 @@ export const HR_MANAGERS: Role[] = ['super_admin', 'admin', 'finance_manager'];
 export const HR_OFFICERS: Role[] = [...HR_MANAGERS, 'hr'];
 
 /** Who is on the payroll: everyone in the organisation except distributors (they are customers). */
-export const HR_PEOPLE: Role[] = ['super_admin', 'admin', 'staff', 'sales_rep', 'warehouse_manager', 'finance_manager', 'operations_manager', 'hr'];
+export const HR_PEOPLE: Role[] = ['super_admin', 'admin', 'staff', 'sales_rep', 'warehouse_manager', 'finance_manager', 'operations_manager', 'sales_support', 'hr'];
 
 export function onPayroll(person: Pick<UserProfile, 'role'>): boolean {
   return HR_PEOPLE.includes(person.role);

@@ -171,6 +171,7 @@ export const COLLECTIONS = {
   counters: 'counters',
   settings: 'settings',
   lpos: 'lpos',
+  receipts: 'receipts',
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;

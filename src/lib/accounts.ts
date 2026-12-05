@@ -55,6 +55,7 @@ export const ROLE_CODE: Partial<Record<Role, string>> = {
   finance_manager: 'FN',
   operations_manager: 'OP',
   warehouse_manager: 'WH',
+  sales_support: 'SS',
   sales_rep: 'SR',
   hr: 'HR',
   staff: 'ST',

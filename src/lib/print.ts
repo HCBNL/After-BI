@@ -37,7 +37,7 @@
  * the fallback for the one case the iframe cannot serve.
  */
 
-import { applyCredits, listPriceOf, orderNet, summarise } from './pricing';
+import { applyCredits, kobo, listPriceOf, orderNet, summarise } from './pricing';
 import type { CreditNote, Distributor, Invoice, Order, OrderLine, OrgSettings, Payment } from '@/types';
 
 /* escaping */
@@ -551,7 +551,9 @@ function proformaDoc(job: Extract<PrintJob, { kind: 'proforma' }>): { title: str
      cash still to come. Sales and finance then print the same figure. */
   const credits = order.credits ?? [];
   const credited = order.creditTotal ?? 0;
-  const lines = credited > 0 ? applyCredits(order.lines, credits) : order.lines;
+  /* Supplied short: the proforma is still the order as agreed; the delivery note says what went out. */
+  const short = order.ordered ? order.shortTotal ?? kobo(order.ordered.total - order.total) : 0;
+  const lines = order.ordered ? order.ordered.lines : credited > 0 ? applyCredits(order.lines, credits) : order.lines;
   const net = orderNet(order);
   const cashPaid = Math.max(0, (live?.amountPaid ?? 0) - credited);
   const meta = `<div><strong>No.: ${esc(order.orderNumber)}</strong></div>
@@ -582,11 +584,16 @@ function proformaDoc(job: Extract<PrintJob, { kind: 'proforma' }>): { title: str
 
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px">
         <div style="font-size:11px;color:#5b6167">Total units:
-          <strong>${order.lines.reduce((s, l) => s + l.quantity, 0).toLocaleString('en-NG')}</strong></div>
+          <strong>${lines.reduce((s, l) => s + l.quantity, 0).toLocaleString('en-NG')}</strong></div>
         <div class="totals">
-          ${discountRows(order.lines, order.discountNote)}
+          ${discountRows(lines, order.discountNote)}
           ${
-            credited > 0
+            order.ordered
+              ? `<div class="t-row"><span>Order total</span><span>${money(order.ordered.total)}</span></div>
+                 <div class="t-row"><span>Not supplied, not billed</span><span>(${money(short)})</span></div>
+                 ${credits.map((c) => `<div class="t-row"><span>Less: credit note ${esc(c.creditNumber)}</span><span>(${money(c.total)})</span></div>`).join('')}
+                 <div class="t-row t-final"><span>TOTAL SUPPLIED</span><span>${money(net)}</span></div>`
+              : credited > 0
               ? `<div class="t-row"><span>Order total</span><span>${money(order.total)}</span></div>
                  ${credits.map((c) => `<div class="t-row"><span>Less: credit note ${esc(c.creditNumber)}</span><span>(${money(c.total)})</span></div>`).join('')}
                  <div class="t-row t-final"><span>TOTAL AFTER CREDIT</span><span>${money(net)}</span></div>`
@@ -594,7 +601,12 @@ function proformaDoc(job: Extract<PrintJob, { kind: 'proforma' }>): { title: str
           }
         </div>
       </div>
-      ${goodwill(order.lines, order.discountNote)}
+      ${goodwill(lines, order.discountNote)}
+      ${
+        order.ordered
+          ? `<div class="notes"><strong>Supplied in part:</strong> delivery note ${esc(order.deliveryNumber ?? '')} took out what the depot had. Only what was supplied is billed; anything paid ahead for the rest stays on the account.</div>`
+          : ''
+      }
       ${
         credited > 0
           ? `<div class="notes"><strong>Price adjusted:</strong> ${credits
@@ -634,9 +646,28 @@ function deliveryDoc(job: Extract<PrintJob, { kind: 'delivery' }>): { title: str
   const number = order.deliveryNumber || 'DN pending';
   const goods = order.lines.filter((l) => !l.service);
   const services = order.lines.filter((l) => l.service);
+  /* Supplied short: each line ordered beside what went out, so the customer signs for the difference too. */
+  const part = order.ordered
+    ? order.ordered.lines
+        .map((line, i) => ({ line, supplied: order.supplied?.[i] ?? 0 }))
+        .filter(({ line }) => !line.service)
+    : null;
 
   const meta = `<div><strong>No.: ${esc(number)}</strong></div>
     <div style="font-size:10px;color:#5b6167">Order ref: ${esc(order.orderNumber)}</div>`;
+
+  const partRows = (part ?? [])
+    .map(
+      ({ line, supplied }, i) => `<tr>
+        <td class="num">${i + 1}</td>
+        <td>${esc(line.productName)}${line.category ? ` <span style="font-size:9.5px;color:#8a9097">(${esc(line.category)})</span>` : ''}</td>
+        <td>${esc(line.unit)}</td>
+        <td class="num">${line.quantity.toLocaleString('en-NG')}</td>
+        <td class="num" style="font-weight:700">${supplied.toLocaleString('en-NG')}</td>
+        <td></td>
+      </tr>`,
+    )
+    .join('');
 
   const rows = goods
     .map(
@@ -670,11 +701,19 @@ function deliveryDoc(job: Extract<PrintJob, { kind: 'delivery' }>): { title: str
         </div>
       </div>
 
-      <table class="items">
+      ${
+        part
+          ? `<table class="items">
+        <colgroup><col style="width:32px"/><col/><col style="width:90px"/><col style="width:70px"/><col style="width:80px"/><col style="width:130px"/></colgroup>
+        <thead><tr><th>NO.</th><th>ITEM</th><th>UNIT</th><th class="num">ORDERED</th><th class="num">SUPPLIED</th><th>CONDITION ON ARRIVAL</th></tr></thead>
+        <tbody>${partRows}</tbody>
+      </table>`
+          : `<table class="items">
         <colgroup><col style="width:32px"/><col/><col style="width:100px"/><col style="width:80px"/><col style="width:150px"/></colgroup>
         <thead><tr><th>NO.</th><th>ITEM</th><th>UNIT</th><th class="num">QTY</th><th>CONDITION ON ARRIVAL</th></tr></thead>
         <tbody>${rows || '<tr><td colspan="5" style="text-align:center;color:#8a9097">No goods on this order.</td></tr>'}</tbody>
-      </table>
+      </table>`
+      }
       <div style="font-size:11px;color:#5b6167">Total units:
         <strong>${goods.reduce((s, l) => s + l.quantity, 0).toLocaleString('en-NG')}</strong></div>
 

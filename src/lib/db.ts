@@ -68,6 +68,7 @@ import type {
   PaymentAmendment,
   Product,
   InvoiceStatus,
+  Receipt,
   ReturnRecord,
   ReturnStatus,
   Role,
@@ -172,6 +173,7 @@ const MONTHLY = {
   CN: (ym: string, seq: number) => `CN${ym}${String(seq).padStart(3, '0')}`,
   SC: (ym: string, seq: number) => `SC${ym}${String(seq).padStart(3, '0')}`,
   ADJ: (ym: string, seq: number) => `ADJ${ym}${String(seq).padStart(3, '0')}`,
+  RC: (ym: string, seq: number) => `RC${ym}${String(seq).padStart(3, '0')}`,
 } as const;
 
 async function nextMonthly(prefix: keyof typeof MONTHLY): Promise<string> {
@@ -734,6 +736,8 @@ export async function fulfilOrder(
   orderId: string,
   warehouseId: string,
   actor: Pick<UserProfile, 'id' | 'firstName' | 'lastName'>,
+  /** Units supplied for each order line, in order. Left out: every line in full. */
+  suppliedInput?: number[],
 ): Promise<void> {
   const orderRef = doc(db, orgPath('orders'), orderId);
   const actorName = `${actor.firstName} ${actor.lastName}`;
@@ -746,6 +750,19 @@ export async function fulfilOrder(
     if (order.status !== 'approved') {
       throw new Error('Only an approved order can be fulfilled.');
     }
+
+    /*
+     * What went out, line by line: never more than was ordered, never less
+     * than nothing, whole units only. A delivery note that supplies nothing at
+     * all is not a delivery: cancel the order instead.
+     */
+    const supplied = order.lines.map((line, index) => {
+      const raw = suppliedInput ? Number(suppliedInput[index] ?? 0) : line.quantity;
+      if (!Number.isFinite(raw) || raw < 0) throw new Error(`Supplied for ${line.productName} must be 0 or more.`);
+      if (raw > line.quantity) throw new Error(`${line.productName}: ${raw} supplied, but only ${line.quantity} were ordered.`);
+      return Math.floor(raw);
+    });
+    if (!supplied.some((n) => n > 0)) throw new Error('Nothing is supplied on this delivery note. If nothing can go out, cancel the order instead.');
 
     /* every read first */
     /*
@@ -760,7 +777,6 @@ export async function fulfilOrder(
         return product.exists() && Boolean((product.data() as Product).service);
       }),
     );
-    const goods = order.lines.filter((_, index) => !isService[index]);
 
     /* The delivery note's number, from this month's count. Read here, with every other read. */
     const ym = yearMonth();
@@ -768,26 +784,33 @@ export async function fulfilOrder(
     const dnSnap = order.deliveryNumber ? null : await tx.get(dnRef);
     const dnSeq = dnSnap ? (dnSnap.exists() ? (dnSnap.data().value as number) : 0) + 1 : 0;
 
+    /* One position per product, so two lines of the same product draw on one balance. */
+    const want = new Map<string, { line: OrderLine; quantity: number }>();
+    order.lines.forEach((line, index) => {
+      if (isService[index] || supplied[index] <= 0) return;
+      const have = want.get(line.productId);
+      want.set(line.productId, { line, quantity: (have?.quantity ?? 0) + supplied[index] });
+    });
     const positions = await Promise.all(
-      goods.map(async (line) => {
+      [...want.values()].map(async ({ line, quantity }) => {
         const ref = doc(db, orgPath('stock'), `${warehouseId}_${line.productId}`);
         const snap = await tx.get(ref);
-        return { line, ref, held: snap.exists() ? (snap.data().quantity as number) : 0, exists: snap.exists() };
+        return { line, quantity, ref, held: snap.exists() ? (snap.data().quantity as number) : 0, exists: snap.exists() };
       }),
     );
 
-    const short = positions.filter((p) => p.held < p.line.quantity);
+    const short = positions.filter((p) => p.held < p.quantity);
     if (short.length) {
       throw new Error(
         `Not enough stock in this depot for ${short
-          .map((p) => `${p.line.productName} (${p.held} of ${p.line.quantity})`)
+          .map((p) => `${p.line.productName} (${p.held} in stock, ${p.quantity} entered)`)
           .join(', ')}.`,
       );
     }
 
     /* then every write */
-    for (const { line, ref, held, exists } of positions) {
-      const balanceAfter = held - line.quantity;
+    for (const { line, quantity, ref, held, exists } of positions) {
+      const balanceAfter = held - quantity;
 
       if (exists) {
         tx.update(ref, { quantity: balanceAfter, updatedAt: serverTimestamp() });
@@ -809,7 +832,7 @@ export async function fulfilOrder(
         productName: line.productName,
         type: 'order_fulfilment',
         direction: 'out',
-        quantity: line.quantity,
+        quantity,
         balanceAfter,
         referenceId: orderId,
         note: `Order ${order.orderNumber}`,
@@ -821,14 +844,85 @@ export async function fulfilOrder(
 
     if (dnSnap) tx.set(dnRef, { value: dnSeq, updatedAt: serverTimestamp() }, { merge: true });
 
+    /*
+     * The order becomes what was supplied; the order as approved is kept
+     * beside it. Everything downstream (the invoice, sales, analytics,
+     * FounderBell) reads `lines` and `total`, so it counts only what went out.
+     */
+    const full = supplied.every((n, index) => n === order.lines[index].quantity);
+    const delivered: OrderLine[] = order.lines
+      .map((line, index) => ({ ...line, quantity: supplied[index], lineTotal: kobo(supplied[index] * line.unitPrice) }))
+      .filter((line) => line.quantity > 0);
+    const total = kobo(delivered.reduce((sum, line) => sum + line.lineTotal, 0));
+    const priced = summarise(delivered);
+    const shortTotal = kobo(order.total - total);
+
     tx.update(orderRef, {
       status: 'fulfilled',
       ...(dnSnap ? { deliveryNumber: MONTHLY.DN(ym, dnSeq) } : {}),
+      ...(full
+        ? {}
+        : {
+            ordered: {
+              lines: order.lines,
+              total: order.total,
+              ...(order.grossTotal !== undefined ? { grossTotal: order.grossTotal } : {}),
+              ...(order.discountTotal !== undefined ? { discountTotal: order.discountTotal } : {}),
+            },
+            supplied,
+            shortTotal,
+            lines: delivered,
+            total,
+            ...(order.grossTotal !== undefined || priced.discount > 0
+              ? { grossTotal: kobo(priced.gross), discountTotal: kobo(priced.discount) }
+              : {}),
+            ...(order.netTotal !== undefined ? { netTotal: kobo(total - (order.creditTotal ?? 0)) } : {}),
+          }),
       fulfilledAt: serverTimestamp(),
       fulfilledBy: actor.id,
+      fulfilledByName: actorName,
       updatedAt: serverTimestamp(),
     });
   });
+
+
+}
+
+/**
+ * The whole of sales support's step: the delivery note, then its invoice at
+ * the supplied value, then the customer's money on account drawn against it.
+ *
+ * The delivery note is final the moment it is saved. If the invoice or the
+ * draw fails after that (a dropped connection), the delivery stands and the
+ * reason comes back as `warning`; finance can raise the invoice from the
+ * order, and the account settles the next time money is recorded.
+ */
+export async function deliverOrder(
+  orderId: string,
+  warehouseId: string,
+  supplied: number[],
+  actor: Pick<UserProfile, 'id' | 'firstName' | 'lastName' | 'role'>,
+): Promise<{ order: Order | null; invoiceNumber?: string; drawn: number; warning?: string }> {
+  await fulfilOrder(orderId, warehouseId, actor, supplied);
+  const order = await getOrder(orderId).catch(() => null);
+  if (!order) return { order: null, drawn: 0 };
+  try {
+    const distributor = await one<Distributor>('distributors', order.distributorId);
+    if (!distributor) return { order, drawn: 0, warning: 'The customer account could not be read, so no invoice was raised.' };
+    let invoiceId = (await invoiceForOrder(order))?.id;
+    if (!invoiceId) {
+      invoiceId = await createInvoice({
+        distributor,
+        order: { id: order.id, orderNumber: order.orderNumber, lines: order.lines, total: order.total, discountNote: order.discountNote },
+        actor,
+      });
+    }
+    const invoice = await one<Invoice>('invoices', invoiceId);
+    const drawn = await settleAccount(order.distributorId, actor).catch(() => 0);
+    return { order, invoiceNumber: invoice?.invoiceNumber, drawn };
+  } catch (err) {
+    return { order, drawn: 0, warning: err instanceof Error ? err.message : 'The invoice could not be raised.' };
+  }
 }
 
 /* inventory */
@@ -1337,6 +1431,146 @@ export async function recordPayment(input: {
     summary: `Recorded payment on ${input.invoice.invoiceNumber}`,
     ref: input.invoice.invoiceNumber,
     amount: input.amount,
+  });
+}
+
+/* money on account */
+
+/** Every receipt on one account, oldest first. */
+export async function listReceipts(distributorId: string): Promise<Receipt[]> {
+  const rows = await list<Receipt>('receipts', where('distributorId', '==', distributorId), fsLimit(1000)).catch(() => [] as Receipt[]);
+  return rows.sort((a, b) => `${a.paidOn}${a.createdAt ?? ''}`.localeCompare(`${b.paidOn}${b.createdAt ?? ''}`));
+}
+
+/** What the customer has paid that no invoice has drawn yet. */
+export async function accountBalance(distributorId: string): Promise<number> {
+  const rows = await listReceipts(distributorId);
+  return kobo(rows.reduce((sum, r) => sum + Math.max(0, r.amount - (r.applied ?? 0)), 0));
+}
+
+/**
+ * Money received onto a customer's account (finance's job).
+ *
+ * It is recorded once, as a receipt, and then drawn at once against whatever
+ * the account already owes, oldest due first. Anything left stays on account
+ * and is drawn by the next delivery note's invoice.
+ */
+export async function receivePayment(input: {
+  distributor: Pick<Distributor, 'id' | 'company'>;
+  amount: number;
+  method: Receipt['method'];
+  reference?: string;
+  paidOn?: string;
+  actor: Pick<UserProfile, 'id' | 'firstName' | 'lastName' | 'role'>;
+}): Promise<{ receiptNumber: string; drawn: number }> {
+  const amount = kobo(input.amount);
+  if (!(amount > 0)) throw new Error('A payment must be for more than nothing.');
+  const receiptNumber = await nextMonthly('RC');
+  await addDoc(collection(db, orgPath('receipts')), {
+    receiptNumber,
+    distributorId: input.distributor.id,
+    distributorName: input.distributor.company,
+    amount,
+    applied: 0,
+    method: input.method,
+    reference: input.reference?.trim() || null,
+    paidOn: input.paidOn ?? todayISO(),
+    recordedBy: input.actor.id,
+    recordedByName: `${input.actor.firstName} ${input.actor.lastName}`,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  logAudit({
+    area: 'finance',
+    action: 'payment.received',
+    summary: `Received ${nairaPlain(amount)} on account from ${input.distributor.company}`,
+    ref: receiptNumber,
+    amount,
+  });
+  const drawn = await settleAccount(input.distributor.id, input.actor).catch(() => 0);
+  return { receiptNumber, drawn };
+}
+
+/**
+ * Draw the customer's money on account against what they owe: oldest receipt
+ * first, oldest due invoice first. Each draw is a payment on the invoice that
+ * names its receipt, so the invoice, the statement and the credit limit all
+ * move on their own. Safe to run any time; it does nothing when there is
+ * nothing to draw or nothing owed. Returns how much was drawn.
+ */
+export async function settleAccount(
+  distributorId: string,
+  actor: Pick<UserProfile, 'id' | 'firstName' | 'lastName'>,
+): Promise<number> {
+  /* Candidates outside the transaction (a query cannot run in one), each re-read inside it. */
+  const [receipts, open] = await Promise.all([
+    listReceipts(distributorId).then((rows) => rows.filter((r) => r.amount - (r.applied ?? 0) > 0)),
+    listInvoices({ distributorId }).then((rows) =>
+      rows
+        .filter((i) => ['issued', 'part_paid', 'overdue'].includes(i.status) && i.total - (i.amountPaid ?? 0) > 0)
+        .sort((a, b) => `${a.dueOn}${a.invoiceNumber}`.localeCompare(`${b.dueOn}${b.invoiceNumber}`)),
+    ),
+  ]);
+  if (!receipts.length || !open.length) return 0;
+
+  return runTransaction(db, async (tx) => {
+    const money = await Promise.all(
+      receipts.map(async (r) => {
+        const ref = doc(db, orgPath('receipts'), r.id);
+        const snap = await tx.get(ref);
+        const data = snap.data() as Receipt | undefined;
+        return { ref, id: r.id, data, left: data ? kobo(data.amount - (data.applied ?? 0)) : 0, drawn: 0 };
+      }),
+    );
+    const bills = await Promise.all(
+      open.map(async (invoice) => {
+        const ref = doc(db, orgPath('invoices'), invoice.id);
+        const snap = await tx.get(ref);
+        return { ref, id: invoice.id, data: snap.data() as Invoice | undefined };
+      }),
+    );
+
+    let total = 0;
+    for (const bill of bills) {
+      if (!bill.data || bill.data.status === 'void') continue;
+      let owed = kobo(bill.data.total - (bill.data.amountPaid ?? 0));
+      let paid = bill.data.amountPaid ?? 0;
+      for (const m of money) {
+        if (owed <= 0) break;
+        if (!m.data || m.left <= 0) continue;
+        const amount = Math.min(owed, m.left);
+        tx.set(doc(collection(db, orgPath('payments'))), {
+          invoiceId: bill.id,
+          invoiceNumber: bill.data.invoiceNumber,
+          distributorId: bill.data.distributorId,
+          receiptId: m.id,
+          receiptNumber: m.data.receiptNumber,
+          amount,
+          method: m.data.method,
+          reference: m.data.receiptNumber,
+          paidOn: todayISO(),
+          recordedBy: actor.id,
+          recordedByName: `${actor.firstName} ${actor.lastName}`,
+          createdAt: serverTimestamp(),
+        });
+        m.left = kobo(m.left - amount);
+        m.drawn = kobo(m.drawn + amount);
+        owed = kobo(owed - amount);
+        paid = kobo(paid + amount);
+        total = kobo(total + amount);
+      }
+      if (paid !== (bill.data.amountPaid ?? 0)) {
+        tx.update(bill.ref, {
+          amountPaid: paid,
+          status: paid >= bill.data.total ? 'paid' : 'part_paid',
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+    for (const m of money) {
+      if (m.drawn > 0 && m.data) tx.update(m.ref, { applied: kobo((m.data.applied ?? 0) + m.drawn), updatedAt: serverTimestamp() });
+    }
+    return total;
   });
 }
 

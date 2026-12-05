@@ -136,7 +136,7 @@ export interface ReminderInput {
  */
 export function checkedKinds(role: Role): Set<string> {
   const office = isAdmin(role) || role === 'staff';
-  const ops = office || role === 'operations_manager' || role === 'warehouse_manager';
+  const ops = office || role === 'operations_manager' || role === 'warehouse_manager' || role === 'sales_support';
   const money = isAdmin(role) || role === 'finance_manager';
   const partner = role === 'distributor' || role === 'sales_rep';
   const kinds = ['approval', 'draft'];
@@ -168,7 +168,7 @@ export function resolvedTasks(base: Reminder[], tasks: Task[], role: Role): Task
 export function baseReminders(input: ReminderInput): Reminder[] {
   const { role, uid, root, thresholds: t } = input;
   const office = isAdmin(role) || role === 'staff';
-  const ops = office || role === 'operations_manager' || role === 'warehouse_manager';
+  const ops = office || role === 'operations_manager' || role === 'warehouse_manager' || role === 'sales_support';
   const money = isAdmin(role) || role === 'finance_manager';
   const partner = role === 'distributor' || role === 'sales_rep';
   const out: Reminder[] = [];
