@@ -561,7 +561,9 @@ export async function createOrder(input: {
 }): Promise<string> {
   const lines: OrderLine[] = input.lines.map(({ product, quantity, unitPrice: agreed, note }) => {
     const tierPrice = product.pricing[input.distributor.category] ?? 0;
-    const unitPrice = agreed !== undefined && agreed > 0 ? kobo(agreed) : tierPrice;
+    /* Logistics (a service) may carry a minus amount that comes off the order; goods are always above zero. */
+    const takes = (v: number | undefined) => v !== undefined && (product.service ? Number.isFinite(v) && v !== 0 : v > 0);
+    const unitPrice = takes(agreed) ? kobo(agreed!) : tierPrice;
     /* A service is priced per order (Logistics to Kano is not Logistics to
        Ikeja), so its price is never a discount against a list. */
     const listPrice = product.service ? unitPrice : tierPrice;
@@ -579,11 +581,12 @@ export async function createOrder(input: {
     };
   });
 
-  const unpriced = lines.find((line) => !(line.unitPrice > 0) || !(line.quantity > 0));
+  const unpriced = lines.find((line) => !(line.service ? line.unitPrice !== 0 : line.unitPrice > 0) || !(line.quantity > 0));
   if (unpriced) {
     throw new Error(`${unpriced.productName} has no price or quantity for this distributor, so it cannot go on the order.`);
   }
   if (!lines.length) throw new Error('Add at least one line to the order.');
+  if (summarise(lines).net < 0) throw new Error('A minus Logistics amount cannot be more than the goods on the order.');
 
   const priced = summarise(lines);
   const total = kobo(priced.net);
@@ -1738,11 +1741,11 @@ export async function updateOrder(
              existing?.unitPrice ??
              (accountTier ? product.pricing[accountTier] : undefined) ??
              0);
-        if (!listPrice && !(product.service && agreed && agreed > 0)) {
+        if (!listPrice && !(product.service && agreed)) {
           throw new Error(`${product.name} has no price for this distributor's tier, so it cannot go on the order.`);
         }
         const unitPrice =
-          agreed !== undefined && agreed > 0
+          agreed !== undefined && (product.service ? agreed !== 0 : agreed > 0)
             ? kobo(agreed)
             : tier
               ? listPrice
@@ -1762,6 +1765,7 @@ export async function updateOrder(
       });
       const priced = summarise(lines);
       const before = summarise(order.lines);
+      if (priced.net < 0) throw new Error('A minus Logistics amount cannot be more than the goods on the order.');
       next.lines = lines;
       next.total = kobo(priced.net);
       next.grossTotal = kobo(priced.gross);
