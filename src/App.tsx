@@ -44,6 +44,8 @@ const StaffShellWithProviders = lazy(() =>
 
 const PortalHome = lazy(() => import('@/pages/home/PortalHome'));
 const AllActions = lazy(() => import('@/pages/home/AllActions'));
+const SectionPage = lazy(() => import('@/pages/home/SectionPage'));
+const FounderBellPage = lazy(() => import('@/pages/finance/FounderBellPage'));
 
 const BlogIndex = lazy(() => import('@/pages/public/blog/BlogIndex'));
 const BlogArticle = lazy(() => import('@/pages/public/blog/BlogArticle'));
@@ -355,6 +357,7 @@ export default function App() {
           >
             <Route index element={<PlatformHome />} />
             <Route path="all" element={<AllActions />} />
+            <Route path="menu/:section" element={<SectionPage />} />
             <Route path="organisations" element={<OrganisationsPage />} />
             <Route path="pricing" element={<PricingPage />} />
             <Route path="banks" element={<BanksPage />} />
@@ -381,6 +384,7 @@ export default function App() {
           >
             <Route index element={<StaffHome />} />
             <Route path="all" element={<AllActions />} />
+            <Route path="menu/:section" element={<SectionPage />} />
             <Route path="handbook" element={<HandbookPage />} />
             <Route path="proposals" element={<Navigate to="../handbook" replace />} />
             <Route path="id-card" element={<StaffIdCard />} />
@@ -401,6 +405,7 @@ export default function App() {
           >
             <Route index element={<PortalHome />} />
             <Route path="all" element={<AllActions />} />
+            <Route path="menu/:section" element={<SectionPage />} />
 
             <Route path="orders" element={<OrdersPage />} />
             <Route path="smart-lpo" element={<SmartLpoPage />} />
@@ -422,6 +427,7 @@ export default function App() {
             <Route path="invoices" element={<InvoicesPage />} />
             <Route path="statement" element={<StatementPage />} />
             <Route path="reports" element={<ReportsPage />} />
+            <Route path="founderbell" element={<AdminOnly><FounderBellPage /></AdminOnly>} />
 
             <Route path="distributors" element={<DistributorsPage />} />
 
@@ -459,6 +465,7 @@ export default function App() {
           >
             <Route index element={<PortalHome />} />
             <Route path="all" element={<AllActions />} />
+            <Route path="menu/:section" element={<SectionPage />} />
             <Route path="orders" element={<OrdersPage />} />
             <Route path="smart-lpo" element={<SmartLpoPage />} />
             <Route path="sell-out" element={<SellOutPage />} />
@@ -486,6 +493,7 @@ export default function App() {
           >
             <Route index element={<PortalHome />} />
             <Route path="all" element={<AllActions />} />
+            <Route path="menu/:section" element={<SectionPage />} />
             <Route path="orders" element={<OrdersPage />} />
             <Route path="smart-lpo" element={<SmartLpoPage />} />
             <Route path="approvals" element={<ApprovalsPage />} />
@@ -569,6 +577,7 @@ export default function App() {
           >
             <Route index element={<PortalHome />} />
             <Route path="all" element={<AllActions />} />
+            <Route path="menu/:section" element={<SectionPage />} />
             <Route path="orders" element={<OrdersPage />} />
             <Route path="smart-lpo" element={<SmartLpoPage />} />
             <Route path="approvals" element={<ApprovalsPage />} />
@@ -576,6 +585,7 @@ export default function App() {
             <Route path="invoices" element={<InvoicesPage />} />
             <Route path="statement" element={<StatementPage />} />
             <Route path="credit" element={<CreditPage />} />
+            <Route path="founderbell" element={<FounderBellPage />} />
             <Route path="returns" element={<ReturnsPage />} />
             <Route path="stock-count" element={<StockCountPage />} />
             <Route path="adjustments" element={<AdjustmentsPage />} />
@@ -609,6 +619,7 @@ export default function App() {
           >
             <Route index element={<PortalHome />} />
             <Route path="all" element={<AllActions />} />
+            <Route path="menu/:section" element={<SectionPage />} />
             {teamRoutes(true)}
             <Route path="profile" element={<ProfilePage />} />
             <Route path="reminders" element={<RemindersPage />} />
@@ -628,6 +639,7 @@ export default function App() {
           >
             <Route index element={<PortalHome />} />
             <Route path="all" element={<AllActions />} />
+            <Route path="menu/:section" element={<SectionPage />} />
             <Route path="orders" element={<OrdersPage />} />
             <Route path="deliveries" element={<DeliveriesPage />} />
             <Route path="sell-out" element={<SellOutPage />} />
