@@ -3,12 +3,13 @@
  *
  * Mounted once for the signed in person (see LockGate). The PIN is a must:
  *
- *   opening the app (launch, reload, new tab)           PIN screen first
- *   right after typing the password                     no PIN asked
- *   no PIN set yet                                       must set one to go on
  *   idle for the chosen minutes (5, 15, 30 or 60)       locks
- *   away from the app for a minute or more               locks on return
- *   five wrong PINs                                     signs out
+ *   away from the app or reopening it                    locks only once those
+ *                                                        same minutes have passed
+ *   first time on this device                            PIN screen first
+ *   right after typing the password                      no PIN asked
+ *   no PIN set yet                                       must set one to go on
+ *   five wrong PINs                                      signs out
  *
  * Every open tab follows: locking or unlocking in one does the same in all.
  */
@@ -20,7 +21,6 @@ import { useAuth } from '@/context/AuthContext';
 import { Avatar, Spinner } from '@/components/ui';
 import { useBootDone } from '@/lib/boot';
 import {
-  AWAY_MS,
   MAX_TRIES,
   PIN_LENGTH,
   checkPin,
@@ -46,14 +46,14 @@ export default function ScreenLock({ hidden }: { hidden?: boolean }) {
   const uid = user?.id ?? '';
   const photo = useSelfPhoto(user);
 
-  /* Opening the app asks for the PIN; signing in with the password on this load does not. */
-  const launch = useRef(!isFreshSignIn());
+  /* Opening the app asks for the PIN only on a device that has never seen this person; after that the minutes decide. */
+  const launch = useRef(!isFreshSignIn() && !readLocal(uid).last);
   const [locked, setLocked] = useState(() => {
     const local = readLocal(uid);
     return hasPin(local) && (launch.current || shouldLock(local));
   });
   /* No PIN on this device yet: cover the app until the server says whether one exists. */
-  const [checkingPin, setCheckingPin] = useState(() => launch.current && !hasPin(readLocal(uid)));
+  const [checkingPin, setCheckingPin] = useState(() => !isFreshSignIn() && !hasPin(readLocal(uid)));
   const [needsPin, setNeedsPin] = useState(false);
   const [pin, setPinState] = useState('');
   /* Kept in a ref too, so the sixth digit submits exactly once (state updaters run twice in StrictMode). */
@@ -66,7 +66,6 @@ export default function ScreenLock({ hidden }: { hidden?: boolean }) {
   const [error, setError] = useState('');
   const [shake, setShake] = useState(false);
   const lastWrite = useRef(0);
-  const hiddenAt = useRef<number | null>(null);
 
   const lock = useCallback(() => {
     writeLocal(uid, { locked: true });
@@ -110,15 +109,9 @@ export default function ScreenLock({ hidden }: { hidden?: boolean }) {
     const tick = () => {
       if (shouldLock(readLocal(uid))) lock();
     };
+    /* Coming back from another app or a sleeping screen: time away counts as idle, nothing more. */
     const visibility = () => {
-      if (document.visibilityState === 'hidden') {
-        hiddenAt.current = Date.now();
-        return;
-      }
-      const away = hiddenAt.current === null ? 0 : Date.now() - hiddenAt.current;
-      hiddenAt.current = null;
-      const local = readLocal(uid);
-      if (hasPin(local) && (away >= AWAY_MS || shouldLock(local))) lock();
+      if (document.visibilityState === 'visible' && shouldLock(readLocal(uid))) lock();
     };
 
     ACTIVITY.forEach((name) => window.addEventListener(name, touched, { capture: true, passive: true }));
