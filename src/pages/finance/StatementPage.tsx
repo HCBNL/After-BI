@@ -24,13 +24,32 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useAsync } from '@/hooks/useAsync';
 import { useAuth } from '@/context/AuthContext';
 import { useOrg } from '@/context/OrgContext';
-import { listAccountPayments, listInvoices } from '@/lib/db';
-import { partnerScope } from '@/lib/roles';
+import { listAccountPayments, listInvoices, listReceipts } from '@/lib/db';
+import { isFinance, partnerScope } from '@/lib/roles';
+import { ReceivePaymentModal } from '@/components/finance/ReceivePayment';
 import { useBrand } from '@/lib/brand';
 import { formatDate, naira, todayISO } from '@/lib/format';
 import { printDocument } from '@/lib/print';
 import { AmendPaymentModal, canCorrectPayment } from '@/components/finance/AmendPayment';
-import type { Payment } from '@/types';
+import type { Payment, Receipt as AccountReceipt } from '@/types';
+
+/** A receipt as the statement's credit line: money on account, before any invoice draws it. */
+function receiptAsPayment(r: AccountReceipt): Payment {
+  return {
+    id: `rc-${r.id}`,
+    invoiceId: '',
+    invoiceNumber: r.receiptNumber,
+    distributorId: r.distributorId,
+    amount: r.amount,
+    method: r.method,
+    reference: r.reference ? `${r.receiptNumber} (${r.reference})` : r.receiptNumber,
+    paidOn: r.paidOn,
+    recordedBy: r.recordedBy,
+    recordedByName: r.recordedByName,
+    createdAt: r.createdAt,
+    receiptId: r.id,
+  };
+}
 
 interface Line {
   id: string;
@@ -89,6 +108,7 @@ export default function StatementPage() {
   const distributor = distributors.find((d) => d.id === distributorId);
 
   const [correcting, setCorrecting] = useState<Payment | null>(null);
+  const [receiving, setReceiving] = useState(false);
   const { data, loading, reload } = useAsync(
     async () => {
       if (!distributorId) return null;
@@ -99,11 +119,19 @@ export default function StatementPage() {
        * this round, was not in `firestore.indexes.json` at all, so in
        * production the whole screen failed rather than merely crawled.
  */
-      const [invoices, payments] = await Promise.all([
+      const [invoices, paid, receipts] = await Promise.all([
         listInvoices({ distributorId, max: 300 }),
         listAccountPayments(distributorId),
+        listReceipts(distributorId),
       ]);
-      return { invoices, payments };
+      /*
+       * Money received on account is one credit line, its receipt. The draws
+       * it makes against invoices are bookkeeping inside the account, not more
+       * money, so they are left off: counting both would credit it twice.
+       */
+      const payments = [...paid.filter((p) => !p.receiptId), ...receipts.map(receiptAsPayment)];
+      const onAccount = receipts.reduce((t, r) => t + Math.max(0, r.amount - (r.applied ?? 0)), 0);
+      return { invoices, payments, onAccount };
     },
     [distributorId],
     { handleError: true },
@@ -135,7 +163,7 @@ export default function StatementPage() {
             : RECEIVED[p.method] ?? 'Payment received',
         debit: 0,
         credit: p.amount,
-        payment: p,
+        payment: p.receiptId ? undefined : p,
       })),
     ].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 
@@ -230,11 +258,23 @@ export default function StatementPage() {
             {sums.credits > 0 && <Pill>{sums.credits === 1 ? '1 credit' : `${sums.credits} credits`}</Pill>}
             <span className="ml-auto text-caption text-muted">{`As at ${formatDate(todayISO())}`}</span>
           </div>
-          <p className="mt-6 text-label text-muted">{closing > 0 ? 'Balance owed' : closing < 0 ? 'In credit' : 'Balance'}</p>
+          <p className="mt-6 text-label text-muted">{closing > 0 ? 'Balance owed' : closing < 0 ? 'On account (paid ahead)' : 'Balance'}</p>
           <p className="tabular font-display text-headline font-bold tracking-[-0.02em] text-primary sm:text-jumbo">{naira(Math.abs(closing), true)}</p>
           <p className="mt-1 truncate text-label text-secondary">{distributor?.company ?? 'Choose an account'}</p>
+          {(data?.onAccount ?? 0) > 0 && closing > 0 && (
+            <p className="mt-1 text-caption text-muted">{`${naira(data!.onAccount, true)} on account, waiting for the next delivery note`}</p>
+          )}
           {root && !scoped && (
             <div className="mt-5 flex flex-wrap gap-2">
+              {user && isFinance(user.role) && distributor && (
+                <button
+                  type="button"
+                  onClick={() => setReceiving(true)}
+                  className="inline-flex h-10 items-center gap-2 rounded-full border border-hairline px-4 text-label font-semibold text-primary transition-colors hover:border-[var(--border-strong)]"
+                >
+                  <Wallet size={15} aria-hidden /> Receive payment
+                </button>
+              )}
               <Link
                 to={`${root}/invoices`}
                 className="inline-flex h-10 items-center gap-2 rounded-full px-4 text-label font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
@@ -345,6 +385,17 @@ export default function StatementPage() {
             </table>
           </div>
         </div>
+      )}
+
+      {receiving && distributor && (
+        <ReceivePaymentModal
+          distributor={distributor}
+          onClose={() => setReceiving(false)}
+          onDone={() => {
+            setReceiving(false);
+            reload();
+          }}
+        />
       )}
 
       {correcting && (

@@ -27,14 +27,15 @@
  */
 
 import { useState } from 'react';
-import { Ban, Check, PackageCheck, Pencil, Printer, ReceiptText, Send, Truck, Undo2, X } from 'lucide-react';
+import { Ban, Check, Pencil, Printer, ReceiptText, Send, Truck, Undo2, X } from 'lucide-react';
 import { AdjustPriceModal } from '@/pages/finance/AdjustPriceModal';
-import { Alert, Badge, Button, ConfirmDialog, Divider, Drawer, Field, Hint, Select, Textarea, useToast } from '@/components/ui';
+import { Alert, Badge, Button, ConfirmDialog, Divider, Drawer, Field, Hint, Textarea, useToast } from '@/components/ui';
 import { useAsync } from '@/hooks/useAsync';
 import { useAuth } from '@/context/AuthContext';
 import { useOrg } from '@/context/OrgContext';
-import { cancelOrder, decideOrder, ensureDeliveryNumber, fulfilOrder, getOrder, invoiceForOrder, listApproverPool, recallOrder, submitOrder } from '@/lib/db';
-import { isFinance, isOperations } from '@/lib/roles';
+import { cancelOrder, decideOrder, ensureDeliveryNumber, getOrder, invoiceForOrder, listApproverPool, recallOrder, submitOrder } from '@/lib/db';
+import { isFinance, issuesDN } from '@/lib/roles';
+import { DeliverySheet } from './DeliverySheet';
 import { pickApprovers } from '@/lib/approvals';
 import { orderAmendment } from '@/lib/amend';
 import { formatDateTime, naira, count } from '@/lib/format';
@@ -57,13 +58,12 @@ export function OrderDrawer({
   onEdit: (order: Order) => void;
 }) {
   const { user } = useAuth();
-  const { warehouses, defaultWarehouse, settings, distributorById } = useOrg();
+  const { settings, distributorById } = useOrg();
   const toast = useToast();
 
   const [note, setNote] = useState('');
-  const [depot, setDepot] = useState('');
   const [busy, setBusy] = useState(false);
-  const [confirm, setConfirm] = useState<null | 'approve' | 'reject' | 'fulfil' | 'recall' | 'cancel'>(null);
+  const [confirm, setConfirm] = useState<null | 'approve' | 'reject' | 'recall' | 'cancel'>(null);
   /* A recall or cancel reason, shared by both confirm dialogs below. */
   const [reason] = useState('');
 
@@ -139,7 +139,7 @@ export function OrderDrawer({
   const canDecide =
     user && order?.status === 'pending_approval' && ((order.approvers ?? []).includes(user.id) || user.role === 'super_admin');
 
-  const canFulfil = user && order?.status === 'approved' && isOperations(user.role);
+  const canFulfil = user && order?.status === 'approved' && issuesDN(user.role);
 
   const alreadyDecided =
     user && order?.approvals?.some((a) => a.uid === user.id && a.decision === 'approved');
@@ -408,6 +408,46 @@ export function OrderDrawer({
             </Alert>
           )}
 
+          {/* Supplied short: the order as approved beside what the delivery note took out. */}
+          {order.ordered && (
+            <section>
+              <h3 className="mb-2 flex items-center gap-1.5 text-micro font-semibold uppercase tracking-[0.12em] text-muted">
+                Ordered and supplied
+                <Hint label="About ordered and supplied">
+                  The depot supplied less than was ordered. Only what was supplied left stock and was invoiced; the order is
+                  closed, and anything paid ahead for the rest stays on the customer's account.
+                </Hint>
+              </h3>
+              <div className="surface-card overflow-hidden rounded-2xl border border-hairline">
+                <div className="grid grid-cols-[minmax(0,1fr)_64px_64px] gap-2 border-b border-hairline px-4 py-2 text-micro font-semibold uppercase tracking-wide text-muted">
+                  <span>Product</span>
+                  <span className="text-right">Ordered</span>
+                  <span className="text-right">Supplied</span>
+                </div>
+                {order.ordered.lines.map((line, i) => {
+                  const out = order.supplied?.[i] ?? 0;
+                  return (
+                    <div key={`${line.productId}-${i}`} className="grid grid-cols-[minmax(0,1fr)_64px_64px] gap-2 border-b border-hairline px-4 py-2 text-label last:border-0">
+                      <span className="min-w-0 truncate font-semibold text-primary">{line.productName}</span>
+                      <span className="tabular text-right text-secondary">{count(line.quantity)}</span>
+                      <span className={`tabular text-right font-bold ${out < line.quantity ? 'text-status-critical' : 'text-primary'}`}>{count(out)}</span>
+                    </div>
+                  );
+                })}
+                <div className="space-y-1 surface-sunken px-4 py-3 text-label">
+                  <div className="flex justify-between text-muted">
+                    <span>Ordered</span>
+                    <span className="tabular">{naira(order.ordered.total, true)}</span>
+                  </div>
+                  <div className="flex justify-between font-semibold text-status-critical">
+                    <span>Not supplied, not billed</span>
+                    <span className="tabular">({naira(order.shortTotal ?? kobo(order.ordered.total - order.total), true)})</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* the lines */}
           <section>
             {/*
@@ -624,37 +664,14 @@ export function OrderDrawer({
           )}
 
           {canFulfil && (
-            <section className="rounded-2xl border border-hairline surface-sunken p-4">
-              <h3 className="text-body font-semibold text-primary">Fulfil from a depot</h3>
-              <p className="mt-1 text-label leading-snug text-muted">
-                This deducts every line from the depot you pick and writes the ledger. If any line is
-                short, nothing is deducted at all.
-              </p>
-
-              <Field className="mt-3" label="Depot">
-                <Select
-                  value={depot || defaultWarehouse?.id || ''}
-                  onChange={(e) => setDepot(e.target.value)}
-                >
-                  {warehouses.map((warehouse) => (
-                    <option key={warehouse.id} value={warehouse.id}>
-                      {warehouse.name}
-                      {warehouse.location ? `, ${warehouse.location}` : ''}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-
-              <Button
-                className="mt-3"
-                size="sm"
-                icon={<PackageCheck size={15} />}
-                disabled={busy || !warehouses.length}
-                onClick={() => setConfirm('fulfil')}
-              >
-                Fulfil order
-              </Button>
-            </section>
+            <DeliverySheet
+              order={order}
+              onDone={() => {
+                reload();
+                reloadInvoice();
+                onChanged();
+              }}
+            />
           )}
 
           {order.status === 'draft' && !order.recalledAt && (
@@ -732,21 +749,6 @@ export function OrderDrawer({
         }}
       />
 
-      <ConfirmDialog
-        open={confirm === 'fulfil'}
-        onClose={() => setConfirm(null)}
-        title="Fulfil this order? This is final"
-        message="Every line comes out of the depot, a delivery note number is given, and the order is locked for good. Nobody can edit or cancel it after this, including the super admin. To reverse anything later, raise a return on the customer's account."
-        confirmLabel="Yes, fulfil"
-        loading={busy}
-        onConfirm={() => {
-          setConfirm(null);
-          void run(
-            () => fulfilOrder(order!.id, depot || defaultWarehouse!.id, user!),
-            'Fulfilled and stock deducted',
-          );
-        }}
-      />
     </Drawer>
   );
 }

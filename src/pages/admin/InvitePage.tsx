@@ -28,6 +28,7 @@ const ORDER: TeamRole[] = [
   'distributor',
   'staff',
   'warehouse_manager',
+  'sales_support',
   'operations_manager',
   'finance_manager',
   'hr',
