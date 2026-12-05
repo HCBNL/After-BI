@@ -17,7 +17,7 @@ import { IconArt } from '@/components/ui/IconArt';
 import { MarkSolid, Wordmark } from '@/components/brand/Wordmark';
 import { OrgPlanBadge } from '@/components/brand/PlanBadge';
 import { Avatar } from '@/components/ui';
-import { actionsForRole, GROUP_ORDER, PORTAL_ROOT, resolveTo, type ActionGroup, type AppAction } from '@/lib/tiles';
+import { menuRowFor, menuSections, PORTAL_ROOT, resolveTo } from '@/lib/tiles';
 import { isActionLocked, useEntitlements } from '@/lib/plans';
 import { fullName } from '@/lib/roles';
 import { ROLE_LABEL, type Role, type UserProfile } from '@/types';
@@ -103,14 +103,10 @@ export function NavRail({
     }
   }, [collapsed]);
 
-  const groups = useMemo(() => {
-    const map = new Map<ActionGroup, AppAction[]>();
-    for (const action of actionsForRole(role).filter((a) => !a.soon && a.id !== 'reminders')) {
-      map.set(action.group, [...(map.get(action.group) ?? []), action]);
-    }
-    return GROUP_ORDER.filter((g) => map.has(g)).map((group) => ({ group, items: map.get(group)! }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [role, entitlements]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const sections = useMemo(() => menuSections(role), [role, entitlements]);
+  /* The row to light: the screen itself, or the section page it lives in. */
+  const lit = menuRowFor(role, location.pathname);
 
   const showReminders = role !== 'agent' && !isActionLocked('reminders');
 
@@ -179,17 +175,24 @@ export function NavRail({
             <RailLink to={`${root}/reminders`} icon={BellRing} label="Reminders" collapsed={collapsed} badge={fresh.action} />
           )}
         </div>
-        {groups.map(({ group, items }) => (
+        {sections.map(({ group, page, items }) => (
           <section key={group} aria-label={group} className="mt-3.5 first:mt-2">
             {collapsed ? (
               <span aria-hidden className="mx-auto mb-1.5 block h-px w-6 bg-[var(--border-hairline)]" />
             ) : (
-              <p className="px-3 pb-1 text-micro font-semibold uppercase tracking-[0.08em] text-muted">{group}</p>
+              !page && <p className="px-3 pb-1 text-micro font-semibold uppercase tracking-[0.08em] text-muted">{group}</p>
             )}
             <ul className="space-y-0.5">
+              {/* A long section is one row that opens its own page, with its two most used screens under it. */}
+              {page && (
+                <li>
+                  <RailLink to={resolveTo(page, role)} icon={page.icon} label={page.label} artId={page.id} collapsed={collapsed} active={lit === page.id} section />
+                </li>
+              )}
               {items.map((action) => (
-                <li key={action.id}>
-                  <RailLink to={resolveTo(action, role)} icon={action.icon} label={action.label} artId={action.id} collapsed={collapsed} />
+                /* Under its section, set in a little with a faint guide line, so it reads as part of it. */
+                <li key={action.id} className={cn(page && !collapsed && 'ml-[23px] border-l border-hairline pl-1.5')}>
+                  <RailLink to={resolveTo(action, role)} icon={action.icon} label={action.label} artId={action.id} collapsed={collapsed} active={lit === action.id} />
                 </li>
               ))}
             </ul>
@@ -255,6 +258,8 @@ function RailLink({
   end,
   collapsed,
   badge,
+  active,
+  section,
 }: {
   to: string;
   label: string;
@@ -264,6 +269,10 @@ function RailLink({
   end?: boolean;
   collapsed?: boolean;
   badge?: number;
+  /** Lit by the menu rather than by the address alone (a section page and every screen inside it). */
+  active?: boolean;
+  /** Opens a section's own page: a chevron says there is more inside. */
+  section?: boolean;
 }) {
   /*
     One container per row, no borders. Hover tints the row. The current screen
@@ -276,17 +285,20 @@ function RailLink({
       end={end}
       title={collapsed ? label : undefined}
       aria-label={collapsed ? label : undefined}
-      className={({ isActive }) =>
-        cn(
+      className={({ isActive: at }) => {
+        const isActive = active ?? at;
+        return cn(
           'group relative flex items-center rounded-xl transition-colors duration-150',
           collapsed ? 'justify-center p-1' : 'gap-3 px-1.5 py-1',
           isActive && !collapsed
             ? 'bg-[linear-gradient(90deg,color-mix(in_oklab,var(--ground-a)_16%,transparent)_0%,transparent_100%)]'
             : 'hover:bg-[var(--surface-sunken)]',
-        )
-      }
+        );
+      }}
     >
-      {({ isActive }) => (
+      {({ isActive: at }) => {
+        const isActive = active ?? at;
+        return (
         <>
           <span className="relative flex shrink-0 items-center justify-center">
             <IconArt icon={Icon} id={artId ?? label} variant={isActive ? 'color' : 'soft'} size={36} />
@@ -308,8 +320,10 @@ function RailLink({
           {!collapsed && Boolean(badge) && (
             <span className="tabular mr-1 shrink-0 rounded-full bg-status-critical px-1.5 py-0.5 text-micro font-bold text-white">{badge}</span>
           )}
+          {!collapsed && section && <ChevronRight size={15} className="mr-1 shrink-0 text-muted" aria-hidden />}
         </>
-      )}
+        );
+      }}
     </NavLink>
   );
 }

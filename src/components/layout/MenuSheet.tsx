@@ -3,14 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, House, LogOut, PanelsTopLeft, Search, UserRound } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { IconArt } from '@/components/ui/IconArt';
-import {
-  actionsForRole,
-  resolveTo,
-  PORTAL_ROOT,
-  type ActionGroup,
-  type AppAction,
-  GROUP_ORDER,
-} from '@/lib/tiles';
+import { actionsForRole, menuSections, resolveTo, PORTAL_ROOT, type AppAction } from '@/lib/tiles';
 import { Avatar } from '@/components/ui';
 import { BrandBars } from '@/components/home/HomeArt';
 import { ROLE_LABEL, type Role } from '@/types';
@@ -74,15 +67,9 @@ export function MenuSheet({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const actions = useMemo(() => actionsForRole(role).filter((a) => !a.soon), [role, entitlements]);
 
-  const grouped = useMemo(() => {
-    const map = new Map<ActionGroup, AppAction[]>();
-    for (const action of actions) {
-      const list = map.get(action.group) ?? [];
-      list.push(action);
-      map.set(action.group, list);
-    }
-    return GROUP_ORDER.filter((g) => map.has(g)).map((g) => [g, map.get(g)!] as const);
-  }, [actions]);
+  /* The same shape as the sidebar: a long section is one row opening its page, with its two most used under it. */
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const rows = useMemo(() => [...actions.filter((a) => a.id === 'reminders'), ...menuSections(role).flatMap((s) => (s.page ? [s.page, ...s.items] : s.items))], [role, actions, entitlements]);
 
   const needle = query.trim().toLowerCase();
   const matches = useMemo(
@@ -287,7 +274,7 @@ export function MenuSheet({
               the room exists; this sheet is for finding a thing fast.
             */
             <ul className="py-1 pb-4">
-              {grouped.flatMap(([, items]) => items).map((action) => (
+              {rows.map((action) => (
                 <ActionRow key={action.id} action={action} role={role} onClose={onClose} />
               ))}
             </ul>
