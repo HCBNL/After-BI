@@ -25,8 +25,9 @@ const METHODS: { value: Payment['method']; label: string }[] = [
 const METHOD_LABEL = Object.fromEntries(METHODS.map((m) => [m.value, m.label])) as Record<string, string>;
 
 /** Whether this person may correct this payment. */
-export function canCorrectPayment(role: string | undefined, payment: Pick<Payment, 'method' | 'reversed'>): boolean {
-  return Boolean(role && PAYMENT_CORRECTORS.includes(role as never) && payment.method !== 'credit' && !payment.reversed);
+export function canCorrectPayment(role: string | undefined, payment: Pick<Payment, 'method' | 'reversed' | 'receiptId'>): boolean {
+  /* A draw on money on account belongs to its receipt, not corrected on its own. */
+  return Boolean(role && PAYMENT_CORRECTORS.includes(role as never) && payment.method !== 'credit' && !payment.reversed && !payment.receiptId);
 }
 
 export function AmendPaymentModal({
