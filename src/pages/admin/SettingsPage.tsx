@@ -457,15 +457,16 @@ export default function SettingsPage() {
               label="Who can adjust prices"
             >
               <Checklist
-                items={PRICE_EDIT_ROLES.map((r) => ({ id: r, label: ROLE_LABEL[r] }))}
+                items={PRICE_EDIT_ROLES.filter((r) => r !== 'sales_rep').map((r) => ({ id: r, label: ROLE_LABEL[r] }))}
                 value={draft.priceEditRoles ?? ['admin']}
                 onChange={(next) => set('priceEditRoles', next as Role[])}
                 empty=""
               />
               <p className="mt-2 text-caption leading-snug text-muted">
                 {(draft.priceEditRoles ?? ['admin']).length
-                  ? 'Those roles and your super admin can set the price on an order.'
-                  : 'Only your super admin can set the price on an order.'}
+                  ? 'Those roles, sales reps and your super admin can set the price on an order.'
+                  : 'Sales reps and your super admin can set the price on an order.'}{' '}
+                Any price changed from the system price, down or up, waits for a signature.
               </p>
             </Field>
             </div>
@@ -473,17 +474,6 @@ export default function SettingsPage() {
             <Divider />
 
             <div className="grid gap-5 lg:grid-cols-2">
-            <Switch
-              checked={Boolean(draft.discountNeedsApproval)}
-              onChange={(next) => set('discountNeedsApproval', next)}
-              label="Discounted orders need a signature"
-              description={
-                draft.discountNeedsApproval
-                  ? 'Any order with a discount waits for approval, whatever its value.'
-                  : 'A discount only needs a signature when the order is over the threshold.'
-              }
-              hint="Orders raised by your super admin still go straight through."
-            />
 
             <Switch
               checked={draft.setupComplete ?? false}

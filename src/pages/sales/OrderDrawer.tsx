@@ -41,7 +41,7 @@ import { formatDateTime, naira, count } from '@/lib/format';
 import { printDocument } from '@/lib/print';
 import { PORTAL_ROOT } from '@/lib/tiles';
 import { Link } from 'react-router-dom';
-import { effectiveLines, listPriceOf, orderNet, summarise } from '@/lib/pricing';
+import { effectiveLines, kobo, lineChange, listPriceOf, orderNet, priceShift, summarise } from '@/lib/pricing';
 import { ORDER_STATUS_LABEL, ROLE_LABEL, type Order } from '@/types';
 
 export function OrderDrawer({
@@ -147,6 +147,7 @@ export function OrderDrawer({
   /* The one source of truth for edit / recall / cancel. See `lib/amend.ts`. */
   const amend = orderAmendment(user, order ?? null);
   const priced = summarise(order?.lines ?? []);
+  const shift = priceShift(order?.lines ?? []);
   const root = user ? PORTAL_ROOT[user.role] : '';
 
   const approversFor = () => (user ? pickApprovers(members, settings, user) : []);
@@ -392,10 +393,19 @@ export function OrderDrawer({
             </p>
           )}
 
-          {/* A discount is stated before anybody signs, not discovered after. */}
-          {priced.discount > 0 && (
-            <Alert tone="warning" title={`Prices adjusted: ${naira(priced.discount, true)} below list`}>
-              {`${order.priceAdjustedBy ? `Set by ${order.priceAdjustedBy}. ` : ''}At list price this order is ${naira(priced.gross, true)}; it is charged at ${naira(priced.net, true)}. The discount prints on the proforma and the invoice.`}</Alert>
+          {/* A changed price is stated before anybody signs, not discovered after: red below the system price, green above. */}
+          {shift.changed && (
+            <Alert tone="warning" title="Price changed from the system price">
+              <span className="block">
+                {`${order.priceAdjustedBy ? `Set by ${order.priceAdjustedBy}. ` : ''}At the system price this order is ${naira(kobo(order.total - shift.net), true)}; it is charged at ${naira(order.total, true)}.`}
+              </span>
+              {shift.below > 0 && (
+                <span className="tabular mt-1 block font-bold text-status-critical">{`−${naira(shift.below, true)} below the system price`}</span>
+              )}
+              {shift.above > 0 && (
+                <span className="tabular mt-1 block font-bold text-[#0a7a0a] dark:text-[#4ec54e]">{`+${naira(shift.above, true)} above the system price`}</span>
+              )}
+            </Alert>
           )}
 
           {/* the lines */}
@@ -430,15 +440,34 @@ export function OrderDrawer({
                     {line.note && <p className="mt-0.5 text-caption font-medium text-secondary">{line.note}</p>}
                     <p className="tabular mt-0.5 text-caption text-muted">
                       {count(line.quantity)} ×{' '}
-                      {listPriceOf(line) > line.unitPrice && (
+                      {!line.service && listPriceOf(line) !== line.unitPrice && (
                         <span className="line-through">{naira(listPriceOf(line), true)}</span>
                       )}{' '}
                       {naira(line.unitPrice, true)} · {line.unit}
                     </p>
-                    {listPriceOf(line) > line.unitPrice && (
-                      <p className="tabular mt-0.5 text-caption font-semibold text-[#0a7a0a] dark:text-[#4ec54e]">
-                        {`${naira((listPriceOf(line) - line.unitPrice) * line.quantity, true)} off (${naira(listPriceOf(line) - line.unitPrice, true)} per unit)${(line.creditAmount > 0) ? ` · was ${naira(line.priceBeforeCredit, true)} until the credit note` : ''}`}
-                      </p>
+                    {(() => {
+                      /* Against the price as raised, not after any credit note. */
+                      const raised = order.lines[index] ?? line;
+                      const change = lineChange(raised);
+                      const per = kobo(raised.unitPrice - listPriceOf(raised));
+                      if (change < 0) {
+                        return (
+                          <p className="tabular mt-0.5 text-caption font-semibold text-status-critical">
+                            {`−${naira(-change, true)} below the system price (−${naira(-per, true)} per unit)`}
+                          </p>
+                        );
+                      }
+                      if (change > 0) {
+                        return (
+                          <p className="tabular mt-0.5 text-caption font-semibold text-[#0a7a0a] dark:text-[#4ec54e]">
+                            {`+${naira(change, true)} above the system price (+${naira(per, true)} per unit)`}
+                          </p>
+                        );
+                      }
+                      return null;
+                    })()}
+                    {line.creditAmount > 0 && (
+                      <p className="tabular mt-0.5 text-caption text-muted">{`Was ${naira(line.priceBeforeCredit, true)} until the credit note`}</p>
                     )}
                   </div>
                   <p className="tabular shrink-0 text-body font-bold text-primary">

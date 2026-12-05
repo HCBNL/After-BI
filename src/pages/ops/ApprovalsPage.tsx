@@ -24,7 +24,7 @@ import { useAuth } from '@/context/AuthContext';
 import { listOrders, listPendingAdjustments } from '@/lib/db';
 import { ADJUSTMENT_SIGNERS, adjustmentAmount, sidesToSign, SIDE_LABEL, waitingLine } from '@/lib/adjustments';
 import { formatDate, naira, count } from '@/lib/format';
-import { orderNet, summarise } from '@/lib/pricing';
+import { orderNet, priceShift } from '@/lib/pricing';
 import { PORTAL_ROOT } from '@/lib/tiles';
 import { DECISIONS, RecentActivity } from '@/components/home/RecentActivity';
 
@@ -169,10 +169,20 @@ export default function ApprovalsPage() {
 
                 <div className="shrink-0 text-right">
                   <p className="tabular text-lead font-bold text-primary">{naira(orderNet(order))}</p>
-                  {summarise(order.lines ?? []).discount > 0 && (
-                    <p className="tabular mt-0.5 text-caption font-semibold text-[#0a7a0a] dark:text-[#4ec54e]">
-                      {`${naira(summarise(order.lines).discount)} discount`}</p>
-                  )}
+                  {(() => {
+                    /* A changed price, seen in the list before the order is even opened. */
+                    const shift = priceShift(order.lines ?? []);
+                    return (
+                      <>
+                        {shift.below > 0 && (
+                          <p className="tabular mt-0.5 text-caption font-semibold text-status-critical">{`−${naira(shift.below)} below price`}</p>
+                        )}
+                        {shift.above > 0 && (
+                          <p className="tabular mt-0.5 text-caption font-semibold text-[#0a7a0a] dark:text-[#4ec54e]">{`+${naira(shift.above)} above price`}</p>
+                        )}
+                      </>
+                    );
+                  })()}
                   <Badge tone="gold" className="mt-1">
                     {user && (order.approvers ?? []).includes(user.id) ? 'Awaiting you' : 'Super admin'}
                   </Badge>

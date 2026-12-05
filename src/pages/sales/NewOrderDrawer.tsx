@@ -55,7 +55,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useOrg } from '@/context/OrgContext';
 import { createOrder, creditPosition, listApproverPool, submitOrder, updateOrder } from '@/lib/db';
 import { listCostSheets, latestUnitCosts } from '@/lib/costing';
-import { kobo, mayAdjustPrice } from '@/lib/pricing';
+import { kobo, mayAdjustPrice, priceShift } from '@/lib/pricing';
 import { isAdmin, partnerScope } from '@/lib/roles';
 import { pickApprovers } from '@/lib/approvals';
 import { naira, count } from '@/lib/format';
@@ -208,7 +208,7 @@ export function NewOrderDrawer({
       return next;
     });
 
-  const { total, gross, discount } = useMemo(() => {
+  const { total, discount, shift } = useMemo(() => {
     let net = 0;
     let list = 0;
     for (const line of chosen) {
@@ -217,12 +217,21 @@ export function NewOrderDrawer({
       /* A service is priced per order, so its price is never a discount. */
       list += (line.product.service ? charged : listFor(line.product.id, line.product)) * line.quantity;
     }
-    return { total: kobo(net), gross: kobo(list), discount: kobo(Math.max(0, list - net)) };
+    const shift = priceShift(
+      chosen.map((line) => ({
+        listPrice: listFor(line.product.id, line.product),
+        unitPrice: priceFor(line.product.id, line.product),
+        quantity: line.quantity,
+        service: line.product.service,
+      })),
+    );
+    return { total: kobo(net), discount: kobo(Math.max(0, list - net)), shift };
   }, [chosen, priceFor, listFor]);
 
   const threshold = settings?.approvalThreshold ?? 0;
-  const discountSigned = Boolean(settings?.discountNeedsApproval) && discount > 0;
-  const needsApproval = (threshold > 0 && total >= threshold) || discountSigned;
+  const overThreshold = threshold > 0 && total >= threshold;
+  /* Any price moved off the system price, down or up, goes to an approver first. */
+  const needsApproval = overThreshold || shift.changed;
 
   const setQuantity = (product: Product, quantity: number) => {
     setLines((current) => {
@@ -512,11 +521,12 @@ export function NewOrderDrawer({
                           </span>
                         </label>
                         {off > 0 && (
-                          <span className="tabular text-caption font-semibold text-[#0a7a0a] dark:text-[#4ec54e]">
-                            {`${naira(off, true)} off`}</span>
+                          <span className="tabular text-caption font-semibold text-status-critical">
+                            {`−${naira(off, true)} below the system price`}</span>
                         )}
-                        {unitPrice > listPrice && (
-                          <span className="text-caption text-muted">Above list price</span>
+                        {unitPrice > listPrice && !product.service && (
+                          <span className="tabular text-caption font-semibold text-[#0a7a0a] dark:text-[#4ec54e]">
+                            {`+${naira((unitPrice - listPrice) * quantity, true)} above the system price`}</span>
                         )}
                         {prices[product.id] !== undefined && !product.service && (
                           <button
@@ -539,16 +549,24 @@ export function NewOrderDrawer({
             </ul>
 
             <div className="mt-3 space-y-1 px-1">
-              {discount > 0 && (
+              {shift.changed && (
                 <>
                   <div className="flex items-center justify-between text-label text-muted">
-                    <span>Normal price</span>
-                    <span className="tabular">{naira(gross, true)}</span>
+                    <span>At system price</span>
+                    <span className="tabular">{naira(kobo(total - shift.net), true)}</span>
                   </div>
-                  <div className="flex items-center justify-between text-label font-semibold text-[#0a7a0a] dark:text-[#4ec54e]">
-                    <span>Discount</span>
-                    <span className="tabular">({naira(discount, true)})</span>
-                  </div>
+                  {shift.below > 0 && (
+                    <div className="flex items-center justify-between text-label font-semibold text-status-critical">
+                      <span>Below the system price</span>
+                      <span className="tabular">−{naira(shift.below, true)}</span>
+                    </div>
+                  )}
+                  {shift.above > 0 && (
+                    <div className="flex items-center justify-between text-label font-semibold text-[#0a7a0a] dark:text-[#4ec54e]">
+                      <span>Above the system price</span>
+                      <span className="tabular">+{naira(shift.above, true)}</span>
+                    </div>
+                  )}
                 </>
               )}
               <div className="flex items-center justify-between">
@@ -654,9 +672,9 @@ export function NewOrderDrawer({
         <div className="sticky -bottom-5 z-10 -mx-5 -mb-5 border-t border-hairline surface-card px-5 pb-safe-4 pt-3 shadow-[0_-10px_24px_-18px_rgba(0,0,0,0.35)]">
           {needsApproval && (
             <p className="mb-2 text-caption leading-snug text-muted">
-              {threshold > 0 && total >= threshold
+              {overThreshold
                 ? `Over ${naira(threshold)}, so this needs a signature before it can be fulfilled.`
-                : 'It carries a discount, so this needs a signature before it can be fulfilled.'}
+                : 'A price was changed from the system price, so this needs a signature before it can be fulfilled.'}
             </p>
           )}
           <div className="flex flex-wrap gap-2">
