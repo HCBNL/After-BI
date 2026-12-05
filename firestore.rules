@@ -110,6 +110,12 @@ service cloud.firestore {
       return role() == 'super_admin' || threshold(orgId) == 0 || total < threshold(orgId);
     }
 
+    /* Straight to approved with nobody signing: allowed under the threshold, never with a changed price. */
+    function mayApproveOrderAtOnce(orgId, data) {
+      return mayApproveAtOnce(orgId, data.total)
+        && (role() == 'super_admin' || data.get('priceChanged', false) == false);
+    }
+
     /* Nothing in this app is hard-deleted by a client. */
     function immutable() {
       return false;
@@ -436,7 +442,7 @@ service cloud.firestore {
           || (
             request.resource.data.status == 'approved'
             && request.resource.data.get('approvers', []).size() == 0
-            && mayApproveAtOnce(orgId, request.resource.data.total)
+            && mayApproveOrderAtOnce(orgId, request.resource.data)
           )
         )
         && request.resource.data.total >= 0;
@@ -455,7 +461,7 @@ service cloud.firestore {
           request.resource.data.status != 'approved'
           || (
             request.resource.data.get('approvers', []).size() == 0
-            && mayApproveAtOnce(orgId, request.resource.data.total)
+            && mayApproveOrderAtOnce(orgId, request.resource.data)
           )
         );
 
