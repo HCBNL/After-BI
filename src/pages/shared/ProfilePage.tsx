@@ -124,8 +124,12 @@ export default function ProfilePage() {
     <div>
       <PageHeader title="Profile" />
 
-      <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
-      <div className="space-y-5">
+      {/*
+        Two columns on a computer that balance themselves: the cards flow down
+        the first column and on into the second, so neither ends with a gap
+        under it whatever each person's details make tall.
+      */}
+      <div className="lg:columns-2 lg:gap-5 [&>*]:mb-5 [&>*]:break-inside-avoid">
 
       <section className="rounded-2xl border border-hairline surface-card p-5 shadow-card">
         <div className="flex items-center gap-4">
@@ -299,38 +303,7 @@ export default function ProfilePage() {
         onClose={() => setSettingPin(false)}
       />
 
-      <SettingsCard
-        title="Your account"
-        aside={
-          <Hint label="About these details">
-            Set by your administrator. If any of this is wrong, ask them to change it. It decides what you can see.
-          </Hint>
-        }
-      >
-        <dl className="py-2">
-          <Row label="Organisation" value={brand.name} />
-          {plan && (
-            <div className="flex items-center justify-between gap-4 border-b border-hairline py-3">
-              <dt className="text-label text-muted">Plan</dt>
-              <dd>
-                <PlanPill plan={plan} />
-              </dd>
-            </div>
-          )}
-          <Row label="Role" value={ROLE_LABEL[user.role]} />
-          {distributor && (
-            <>
-              <Row label="Account" value={distributor.company} />
-              <Row label="Price tier" value={`${distributor.category} (${TIER_LABEL[distributor.category]})`} />
-            </>
-          )}
-          <Row label="Account created" value={formatDate(user.createdAt)} />
-        </dl>
-      </SettingsCard>
 
-      </div>
-
-      <div className="space-y-5">
       <SettingsCard title="Appearance" description="How AfterBI looks on this device.">
         {(
           [
@@ -434,7 +407,35 @@ export default function ProfilePage() {
         />
       </SettingsCard>
 
-      </div>
+      <SettingsCard
+        title="Your account"
+        aside={
+          <Hint label="About these details">
+            Set by your administrator. If any of this is wrong, ask them to change it. It decides what you can see.
+          </Hint>
+        }
+      >
+        <dl className="py-2">
+          <Row label="Organisation" value={brand.name} />
+          {plan && (
+            <div className="flex items-center justify-between gap-4 border-b border-hairline py-3">
+              <dt className="text-label text-muted">Plan</dt>
+              <dd>
+                <PlanPill plan={plan} />
+              </dd>
+            </div>
+          )}
+          <Row label="Role" value={ROLE_LABEL[user.role]} />
+          {distributor && (
+            <>
+              <Row label="Account" value={distributor.company} />
+              <Row label="Price tier" value={`${distributor.category} (${TIER_LABEL[distributor.category]})`} />
+            </>
+          )}
+          <Row label="Account created" value={formatDate(user.createdAt)} />
+        </dl>
+      </SettingsCard>
+
       </div>
 
       <Button

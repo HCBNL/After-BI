@@ -255,6 +255,7 @@ export default function SettingsPage() {
               <ImagePicker
                 kind="logo"
                 label="Signature for ID cards"
+                signature
                 value={draft.signatureUrl ?? ''}
                 onChange={(url) => set('signatureUrl', url)}
                 fill
@@ -475,6 +476,12 @@ export default function SettingsPage() {
 
             <div className="grid gap-5 lg:grid-cols-2">
 
+            <Switch
+              checked={draft.partialDelivery ?? false}
+              onChange={(next) => set('partialDelivery', next)}
+              label="Enter supplied quantities on delivery notes"
+              hint="Off: a delivery note sends the whole order as ordered, in one tap. On: sales support types what was actually supplied on each line (say 60 of 100). Only that leaves stock and is invoiced, the rest is not billed, and accounts reconcile to what really went out."
+            />
             <Switch
               checked={draft.setupComplete ?? false}
               onChange={(next) => set('setupComplete', next)}

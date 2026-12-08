@@ -16,6 +16,7 @@ import { Loading } from '@/components/brand/Loader';
 import { useReminders } from '@/context/RemindersContext';
 import { cn } from '@/lib/cn';
 import type { Severity } from '@/lib/reminders';
+import { REMINDER_LOOK, type ReminderLook } from '@/lib/reminderLook';
 import { dateLocale } from '@/lib/locale';
 
 const VIEWS = [
@@ -27,9 +28,9 @@ const VIEWS = [
 const TONE: Record<Severity, { dot: string; word: string }> = {
   /* "Urgent", not "Now": "Now" is also the month picker's badge for the
      current month, and the dictionary has one translation per English word. */
-  critical: { dot: 'bg-status-critical', word: 'Urgent' },
-  warning: { dot: 'bg-status-warning', word: 'Soon' },
-  later: { dot: 'bg-brand-500', word: 'Later' },
+  critical: { dot: 'bg-status-critical/12 text-status-critical', word: 'Urgent' },
+  warning: { dot: 'bg-status-warning/15 text-[#b45309] dark:text-status-warning', word: 'Soon' },
+  later: { dot: 'surface-sunken text-muted', word: 'Later' },
 };
 
 /** The headline over the list, as one sentence for each case. */
@@ -147,6 +148,7 @@ export default function RemindersPage() {
               detail={reminder.detail}
               when={TONE[reminder.severity].word}
               dot={TONE[reminder.severity].dot}
+              look={REMINDER_LOOK[reminder.key]}
               to={reminder.to}
               canKeep={reminder.key !== 'task-due'}
               kept={kept.has(reminder.id)}
@@ -175,6 +177,7 @@ function ReminderRow({
   detail,
   when,
   dot,
+  look,
   to,
   canKeep,
   kept,
@@ -187,7 +190,10 @@ function ReminderRow({
   title: string;
   detail: string;
   when: string;
+  /** The severity chip's colours. */
   dot: string;
+  /** The kind's own icon and colour. */
+  look: ReminderLook;
   to: string;
   canKeep: boolean;
   kept: boolean;
@@ -208,12 +214,24 @@ function ReminderRow({
         aria-expanded={open}
         className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--surface-sunken)]"
       >
-        <span className={cn('h-2.5 w-2.5 shrink-0 rounded-full', dot)} aria-hidden />
-        <span className={cn('min-w-0 flex-1 text-body text-primary', fresh ? 'font-semibold' : 'font-medium', !open && 'truncate')}>{title}</span>
+        {/* The kind at a glance: its own icon on a wash of its own colour. */}
+        <span
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px]"
+          style={{ backgroundColor: `${look.color}1f`, color: look.color }}
+          aria-hidden
+        >
+          <look.icon size={19} strokeWidth={2.1} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-micro font-bold uppercase tracking-[0.08em]" style={{ color: look.color }}>
+            {look.label}
+          </span>
+          <span className={cn('block text-body text-primary', fresh ? 'font-semibold' : 'font-medium', !open && 'truncate')}>{title}</span>
+        </span>
         {fresh && (
           <span className="shrink-0 rounded-full bg-brand-600 px-2 py-0.5 text-micro font-semibold text-white dark:bg-brand-500 dark:text-brand-950">New</span>
         )}
-        <span className="shrink-0 text-micro font-semibold uppercase tracking-[0.08em] text-muted">{when}</span>
+        <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-micro font-bold uppercase tracking-[0.06em]', dot)}>{when}</span>
         <ChevronDown size={17} aria-hidden className={cn('shrink-0 text-muted transition-transform', open && 'rotate-180')} />
       </button>
       {open && (

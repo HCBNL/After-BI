@@ -325,7 +325,41 @@ export default function StatementPage() {
             </div>
           </div>
 
-          <div className="scrollbar-thin overflow-x-auto">
+          {/* Phones: one entry per row, nothing to scroll sideways. */}
+          <ul className="divide-y divide-[var(--border-hairline)] sm:hidden">
+            {lines.map((line) => (
+              <li key={line.id} className="px-4 py-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="tabular truncate text-label font-semibold text-primary">{line.reference}</p>
+                    <p className="text-caption text-muted">{formatDate(line.date)}</p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className={`tabular text-label font-bold ${line.credit ? 'text-status-good' : 'text-primary'}`}>
+                      {line.credit ? `+ ${naira(line.credit, true)}` : naira(line.debit, true)}
+                    </p>
+                    <p className="tabular text-caption text-muted">{`Balance ${naira(line.balance, true)}`}</p>
+                  </div>
+                </div>
+                {line.description && <p className="mt-1 text-caption text-secondary">{line.description}</p>}
+                {line.payment && canCorrectPayment(user?.role, line.payment) && (
+                  <button
+                    type="button"
+                    onClick={() => setCorrecting(line.payment!)}
+                    className="no-print mt-2 inline-flex h-7 items-center gap-1 rounded-full border border-hairline px-2.5 text-caption font-semibold text-secondary"
+                  >
+                    <Pencil size={12} aria-hidden /> Correct
+                  </button>
+                )}
+              </li>
+            ))}
+            <li className="flex items-center justify-between gap-3 surface-sunken px-4 py-3">
+              <span className="text-caption font-semibold uppercase tracking-wide text-muted">Balance carried forward</span>
+              <span className="tabular text-lead font-bold text-primary">{naira(closing, true)}</span>
+            </li>
+          </ul>
+
+          <div className="scrollbar-thin hidden overflow-x-auto sm:block">
             <table className="w-full border-collapse text-body">
               <thead>
                 <tr className="border-b border-hairline surface-sunken">

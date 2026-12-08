@@ -19,6 +19,7 @@ import {
   ShoppingCart,
   TrendingUp,
   Wallet,
+  Truck,
   Warehouse,
 } from 'lucide-react';
 import { QuietLoader } from '@/components/brand/Loader';
@@ -37,7 +38,7 @@ import { useHomeLayout } from '@/hooks/useHomeLayout';
 import { useAuth } from '@/context/AuthContext';
 import { useOrg } from '@/context/OrgContext';
 import { getHomeSummary } from '@/lib/db';
-import { isAdmin, isFinance, isOperations, isPartner, partnerScope } from '@/lib/roles';
+import { isAdmin, isFinance, isOperations, isPartner, issuesDN, partnerScope } from '@/lib/roles';
 import { count, nairaShort } from '@/lib/format';
 import { PORTAL_ROOT } from '@/lib/tiles';
 import type { Role } from '@/types';
@@ -190,6 +191,7 @@ export default function PortalHome() {
           ? {
               id: 'approvals',
               state: 'todo',
+              color: '#7C3AED',
               icon: ClipboardCheck,
               to: `${root}/approvals`,
               count: data.awaitingMe,
@@ -207,12 +209,38 @@ export default function PortalHome() {
       );
     }
 
+    /* The next step of the order's journey: approved orders waiting for their delivery note. */
+    if (issuesDN(role)) {
+      items.push(
+        data.toDeliver
+          ? {
+              id: 'deliver',
+              state: 'todo',
+              color: '#EA580C',
+              icon: Truck,
+              to: `${root}/orders`,
+              count: data.toDeliver,
+              title: 'Approved orders waiting for a delivery note',
+              detail: 'Enter what the warehouse supplied and save the delivery note.',
+            }
+          : {
+              id: 'deliver',
+              state: 'done',
+              icon: Truck,
+              to: `${root}/orders`,
+              title: 'Every approved order delivered',
+              detail: 'No order is waiting for a delivery note.',
+            },
+      );
+    }
+
     if (isOperations(role) || isAdmin(role) || role === 'staff') {
       items.push(
         data.lowStock
           ? {
               id: 'stock',
               state: 'todo',
+              color: '#CA8A04',
               icon: Warehouse,
               to: `${root}/stock`,
               count: data.lowStock,
@@ -236,6 +264,7 @@ export default function PortalHome() {
           ? {
               id: 'overdue',
               state: 'todo',
+              color: '#DC2626',
               icon: Receipt,
               to: `${root}/invoices`,
               title: `${nairaShort(data.overdue)} overdue`,

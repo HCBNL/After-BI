@@ -12,6 +12,10 @@
  *   paid ahead for it stays on the account for a fresh order.
  *
  * Nobody edits a delivery note afterwards, the super admin included.
+ *
+ * That typing step is the company's choice (Settings, "Enter supplied
+ * quantities on delivery notes"). Off, the note sends the whole order as
+ * ordered, and every line must be in the depot.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { PackageCheck } from 'lucide-react';
@@ -27,7 +31,9 @@ import type { Order } from '@/types';
 
 export function DeliverySheet({ order, onDone }: { order: Order; onDone: () => void }) {
   const { user } = useAuth();
-  const { warehouses, defaultWarehouse } = useOrg();
+  const { warehouses, defaultWarehouse, settings } = useOrg();
+  /* The company's choice in Settings: type what was supplied, or send the order as ordered. */
+  const partial = settings?.partialDelivery ?? false;
   const toast = useToast();
   const [depot, setDepot] = useState('');
   const [busy, setBusy] = useState(false);
@@ -42,12 +48,16 @@ export function DeliverySheet({ order, onDone }: { order: Order; onDone: () => v
   /* What went out, as typed. Starts at what can go out: the order, capped by the depot. */
   const [supplied, setSupplied] = useState<string[]>(() => order.lines.map((l) => String(l.quantity)));
   useEffect(() => {
-    if (!stock) return;
+    if (!stock || !partial) return;
     setSupplied(order.lines.map((l) => String(l.service ? l.quantity : Math.max(0, Math.min(l.quantity, held.get(l.productId) ?? 0)))));
-  }, [stock, held, order.lines]);
+  }, [stock, held, order.lines, partial]);
 
-  const units = supplied.map((v) => Math.floor(Number(v) || 0));
+  const units = partial ? supplied.map((v) => Math.floor(Number(v) || 0)) : order.lines.map((l) => l.quantity);
   const errors = order.lines.map((line, i) => {
+    if (!partial) {
+      const have = held.get(line.productId) ?? 0;
+      return !line.service && stock && line.quantity > have ? `${count(have)} in this depot, ${count(line.quantity - have)} short` : '';
+    }
     const n = Number(supplied[i]);
     if (supplied[i].trim() === '' || !Number.isFinite(n) || n < 0) return 'Enter 0 or more';
     if (n > line.quantity) return `Only ${count(line.quantity)} ordered`;
@@ -101,20 +111,21 @@ export function DeliverySheet({ order, onDone }: { order: Order; onDone: () => v
 
       {/* The sheet: ordered beside what went out. */}
       <div className="mt-3 overflow-hidden rounded-xl border border-hairline surface-card">
-        <div className="grid grid-cols-[minmax(0,1fr)_56px_56px_84px] items-center gap-2 border-b border-hairline px-3 py-2 text-micro font-semibold uppercase tracking-wide text-muted">
+        <div className={cn('grid items-center gap-2 border-b border-hairline px-3 py-2 text-micro font-semibold uppercase tracking-wide text-muted', partial ? 'grid-cols-[minmax(0,1fr)_56px_56px_84px]' : 'grid-cols-[minmax(0,1fr)_64px_64px]')}>
           <span>Product</span>
           <span className="text-right">Ordered</span>
           <span className="text-right">In depot</span>
-          <span className="text-right">Supplied</span>
+          {partial && <span className="text-right">Supplied</span>}
         </div>
         {order.lines.map((line, i) => (
           <div key={`${line.productId}-${i}`} className="border-b border-hairline px-3 py-2 last:border-0">
-            <div className="grid grid-cols-[minmax(0,1fr)_56px_56px_84px] items-center gap-2">
+            <div className={cn('grid items-center gap-2', partial ? 'grid-cols-[minmax(0,1fr)_56px_56px_84px]' : 'grid-cols-[minmax(0,1fr)_64px_64px]')}>
               <span className="min-w-0 truncate text-label font-semibold text-primary" title={line.productName}>
                 {line.productName}
               </span>
               <span className="tabular text-right text-label text-secondary">{count(line.quantity)}</span>
               <span className="tabular text-right text-label text-muted">{line.service ? 'Service' : stock ? count(held.get(line.productId) ?? 0) : '…'}</span>
+              {partial && (
               <Input
                 aria-label={`Supplied, ${line.productName}`}
                 inputMode="numeric"
@@ -122,10 +133,11 @@ export function DeliverySheet({ order, onDone }: { order: Order; onDone: () => v
                 onChange={(e) => setSupplied((s) => s.map((v, j) => (j === i ? e.target.value.replace(/[^\d]/g, '') : v)))}
                 className={cn('h-9 text-right tabular', errors[i] && 'border-status-critical')}
               />
+              )}
             </div>
             {errors[i] ? (
               <p className="mt-1 text-right text-caption font-semibold text-status-critical">{errors[i]}</p>
-            ) : units[i] < line.quantity ? (
+            ) : partial && units[i] < line.quantity ? (
               <p className="mt-1 text-right text-caption font-semibold text-status-critical">{`${count(line.quantity - units[i])} short`}</p>
             ) : null}
           </div>
@@ -149,7 +161,7 @@ export function DeliverySheet({ order, onDone }: { order: Order; onDone: () => v
         </div>
       </div>
 
-      {stock && !units.some((n) => n > 0) && (
+      {stock && partial && !units.some((n) => n > 0) && (
         <p className="mt-3 text-label font-semibold text-status-critical">
           Nothing on this order is in this depot. Pick another depot, or cancel the order if nothing can go out.
         </p>
@@ -161,8 +173,9 @@ export function DeliverySheet({ order, onDone }: { order: Order; onDone: () => v
           Save delivery note
         </Button>
         <Hint label="About the delivery note">
-          Enter what the warehouse actually supplied. Only that leaves stock and is invoiced. The order then closes: anything
-          not supplied is not billed, and money paid ahead for it stays on the customer's account for a new order.
+          {partial
+            ? "Enter what the warehouse actually supplied. Only that leaves stock and is invoiced. The order then closes: anything not supplied is not billed, and money paid ahead for it stays on the customer's account for a new order."
+            : 'The whole order goes out as ordered: stock comes off the depot, the invoice is raised and the order closes. Every line must be in the depot. To send part of an order instead, an administrator can turn on supplied quantities in Settings.'}
         </Hint>
       </div>
 

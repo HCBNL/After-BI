@@ -31,7 +31,6 @@ const ORDER: TeamRole[] = [
   'sales_support',
   'operations_manager',
   'finance_manager',
-  'hr',
   'admin',
   'super_admin',
 ];
