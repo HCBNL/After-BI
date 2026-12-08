@@ -69,6 +69,10 @@ import type {
   Product,
   InvoiceStatus,
   Receipt,
+  Supplier,
+  Bill,
+  BillLine,
+  BillPayment,
   ReturnRecord,
   ReturnStatus,
   Role,
@@ -174,6 +178,8 @@ const MONTHLY = {
   SC: (ym: string, seq: number) => `SC${ym}${String(seq).padStart(3, '0')}`,
   ADJ: (ym: string, seq: number) => `ADJ${ym}${String(seq).padStart(3, '0')}`,
   RC: (ym: string, seq: number) => `RC${ym}${String(seq).padStart(3, '0')}`,
+  BL: (ym: string, seq: number) => `BL${ym}${String(seq).padStart(3, '0')}`,
+  SP: (ym: string, seq: number) => `SP${ym}${String(seq).padStart(3, '0')}`,
 } as const;
 
 async function nextMonthly(prefix: keyof typeof MONTHLY): Promise<string> {
@@ -329,7 +335,7 @@ export async function saveOrgSettings(patch: Partial<OrgSettings>): Promise<void
     { merge: true },
   );
   /* Only the settings that change who decides or what is owed; the logo and footer are not decisions. */
-  const weighty = Object.keys(patch).filter((k) => /approv|credit|limit|threshold|terms|tax|vat|price|discount|feature|role/i.test(k));
+  const weighty = Object.keys(patch).filter((k) => /approv|credit|limit|threshold|terms|tax|vat|price|discount|feature|role|deliver/i.test(k));
   if (weighty.length) {
     logAudit({
       area: 'settings',
@@ -1434,6 +1440,199 @@ export async function recordPayment(input: {
   });
 }
 
+/* payables: what we owe suppliers */
+
+/** `2026-12-08` plus `days`. */
+function plusDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+export async function listSuppliers(): Promise<Supplier[]> {
+  const rows = await list<Supplier>('suppliers', fsLimit(1000));
+  return rows.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function saveSupplier(input: Omit<Supplier, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }): Promise<string> {
+  const name = input.name.trim();
+  if (!name) throw new Error('Give the supplier a name.');
+  const data = {
+    name,
+    phone: input.phone?.trim() || null,
+    email: input.email?.trim() || null,
+    address: input.address?.trim() || null,
+    termsDays: Math.max(0, Math.round(Number(input.termsDays) || 0)),
+    bankName: input.bankName?.trim() || null,
+    accountNumber: input.accountNumber?.trim() || null,
+    accountName: input.accountName?.trim() || null,
+    updatedAt: serverTimestamp(),
+  };
+  if (input.id) {
+    await updateDoc(doc(db, orgPath('suppliers'), input.id), data);
+    return input.id;
+  }
+  const ref = await addDoc(collection(db, orgPath('suppliers')), { ...data, createdAt: serverTimestamp() });
+  return ref.id;
+}
+
+/** Bills, newest first: all of them, or one supplier's. */
+export async function listBills(supplierId?: string): Promise<Bill[]> {
+  const rows = await list<Bill>('bills', ...(supplierId ? [where('supplierId', '==', supplierId)] : []), fsLimit(2000));
+  return rows.sort((a, b) => `${b.issuedOn}${b.billNumber}`.localeCompare(`${a.issuedOn}${a.billNumber}`));
+}
+
+/** Bills still owed on, for the reminders. */
+export async function listOpenBills(): Promise<Bill[]> {
+  return list<Bill>('bills', where('status', 'in', ['open', 'part_paid']), fsLimit(1000));
+}
+
+export async function listBillPayments(filter: { billId?: string; supplierId?: string }): Promise<BillPayment[]> {
+  const rows = await list<BillPayment>(
+    'billPayments',
+    ...(filter.billId ? [where('billId', '==', filter.billId)] : []),
+    ...(filter.supplierId ? [where('supplierId', '==', filter.supplierId)] : []),
+    fsLimit(2000),
+  );
+  return rows.sort((a, b) => `${b.paidOn}${b.paymentNumber}`.localeCompare(`${a.paidOn}${a.paymentNumber}`));
+}
+
+/**
+ * A supplier's bill, recorded as the goods come in.
+ *
+ * Goods lines (those naming a product) go into the chosen depot's stock in the
+ * same step, each as a stock movement pointing back at the bill, so the stock
+ * ledger and what is owed for it always agree. Cost lines (freight, clearing)
+ * only add to what is owed. Due date: the bill's own, or the supplier's terms.
+ */
+export async function recordBill(input: {
+  supplier: Pick<Supplier, 'id' | 'name' | 'termsDays'>;
+  reference?: string;
+  issuedOn: string;
+  dueOn?: string;
+  warehouseId?: string;
+  receive: boolean;
+  lines: (Omit<BillLine, 'amount'> & { product?: Pick<Product, 'id' | 'name' | 'unit' | 'service'> })[];
+  note?: string;
+  actor: Pick<UserProfile, 'id' | 'firstName' | 'lastName'>;
+}): Promise<string> {
+  const lines: BillLine[] = input.lines
+    .filter((l) => l.description.trim() && l.quantity > 0)
+    .map((l) => ({
+      ...(l.productId ? { productId: l.productId } : {}),
+      description: l.description.trim(),
+      ...(l.unit ? { unit: l.unit } : {}),
+      quantity: Number(l.quantity),
+      unitCost: kobo(Number(l.unitCost) || 0),
+      amount: kobo(Number(l.quantity) * (Number(l.unitCost) || 0)),
+    }));
+  if (!lines.length) throw new Error('Add at least one line with a quantity.');
+  const total = kobo(lines.reduce((t, l) => t + l.amount, 0));
+  if (!(total > 0)) throw new Error('The bill must come to more than nothing.');
+  const goods = input.lines.filter((l) => l.product && !l.product.service && l.quantity > 0);
+  if (input.receive && goods.length && !input.warehouseId) throw new Error('Choose the depot the goods came into.');
+
+  const billNumber = await nextMonthly('BL');
+  const ref = await addDoc(collection(db, orgPath('bills')), {
+    billNumber,
+    supplierId: input.supplier.id,
+    supplierName: input.supplier.name,
+    reference: input.reference?.trim() || null,
+    issuedOn: input.issuedOn,
+    dueOn: input.dueOn || plusDays(input.issuedOn, input.supplier.termsDays ?? 0),
+    warehouseId: input.warehouseId ?? null,
+    lines,
+    total,
+    amountPaid: 0,
+    status: 'open',
+    received: Boolean(input.receive && goods.length),
+    note: input.note?.trim() || null,
+    createdBy: input.actor.id,
+    createdByName: `${input.actor.firstName} ${input.actor.lastName}`,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  if (input.receive && input.warehouseId) {
+    let done = 0;
+    for (const l of goods) {
+      try {
+        await moveStock({
+          warehouseId: input.warehouseId,
+          product: l.product!,
+          type: 'stock_in',
+          direction: 'in',
+          quantity: Number(l.quantity),
+          note: `${billNumber} from ${input.supplier.name}${input.reference ? ` (${input.reference})` : ''}`,
+          referenceId: ref.id,
+          actor: input.actor,
+        });
+        done++;
+      } catch (err) {
+        /* The bill stands; say exactly which goods still need receiving, so stock is never silently short. */
+        const left = goods.slice(done).map((g) => `${g.quantity} ${g.product?.name ?? 'item'}`).join(', ');
+        throw new Error(`Bill ${billNumber} is saved, but these goods did not go into stock: ${left}. Receive them with a stock in. (${err instanceof Error ? err.message : 'stock error'})`);
+      }
+    }
+  }
+  logAudit({ area: 'finance', action: 'bill.recorded', summary: `Bill ${billNumber} from ${input.supplier.name}, ${nairaPlain(total)}`, ref: billNumber, amount: total });
+  return billNumber;
+}
+
+/** Pay a supplier against one bill (finance's job). Never more than is still owed. */
+export async function payBill(input: {
+  bill: Pick<Bill, 'id'>;
+  amount: number;
+  method: BillPayment['method'];
+  reference?: string;
+  paidOn?: string;
+  actor: Pick<UserProfile, 'id' | 'firstName' | 'lastName'>;
+}): Promise<string> {
+  const amount = kobo(input.amount);
+  if (!(amount > 0)) throw new Error('A payment must be for more than nothing.');
+  const paymentNumber = await nextMonthly('SP');
+  const billRef = doc(db, orgPath('bills'), input.bill.id);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(billRef);
+    if (!snap.exists()) throw new Error('That bill no longer exists.');
+    const bill = snap.data() as Bill;
+    if (bill.status === 'void') throw new Error('That bill has been voided.');
+    const owed = kobo(bill.total - (bill.amountPaid ?? 0));
+    if (amount > owed + 0.009) throw new Error(`Only ${nairaPlain(owed, true)} is still owed on ${bill.billNumber}.`);
+    const paid = kobo((bill.amountPaid ?? 0) + amount);
+    tx.set(doc(collection(db, orgPath('billPayments'))), {
+      paymentNumber,
+      billId: input.bill.id,
+      billNumber: bill.billNumber,
+      supplierId: bill.supplierId,
+      amount,
+      method: input.method,
+      reference: input.reference?.trim() || null,
+      paidOn: input.paidOn ?? todayISO(),
+      recordedBy: input.actor.id,
+      recordedByName: `${input.actor.firstName} ${input.actor.lastName}`,
+      createdAt: serverTimestamp(),
+    });
+    tx.update(billRef, { amountPaid: paid, status: paid >= bill.total - 0.009 ? 'paid' : 'part_paid', updatedAt: serverTimestamp() });
+  });
+  logAudit({ area: 'finance', action: 'bill.paid', summary: `Paid ${nairaPlain(amount)} on a supplier bill`, ref: paymentNumber, amount });
+  return paymentNumber;
+}
+
+/** A bill entered by mistake, before anything was paid on it. Its stock stays: take it out with an adjustment. */
+export async function voidBill(billId: string): Promise<void> {
+  await runTransaction(db, async (tx) => {
+    const ref = doc(db, orgPath('bills'), billId);
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('That bill no longer exists.');
+    const bill = snap.data() as Bill;
+    if ((bill.amountPaid ?? 0) > 0) throw new Error('Something has been paid on this bill, so it cannot be voided.');
+    /* Its goods are already in stock: voiding would leave stock with no bill behind it. */
+    if (bill.received) throw new Error('These goods were received into stock, so the bill cannot be voided. Correct the stock with an adjustment first, or settle the bill.');
+    tx.update(ref, { status: 'void', updatedAt: serverTimestamp() });
+  });
+}
+
 /* money on account */
 
 /** Every receipt on one account, oldest first. */
@@ -1800,6 +1999,8 @@ export async function listTargets(period: string, owners?: string[] | null): Pro
 export interface HomeSummary {
   openOrders: number;
   awaitingMe: number;
+  /** Approved and waiting for their delivery note. */
+  toDeliver: number;
   lowStock: number;
   monthSales: number;
   outstanding: number;
@@ -1844,25 +2045,41 @@ export async function getHomeSummary(input: {
   const today = todayISO();
   const open = invoices.filter((i) => i.status !== 'paid' && i.status !== 'void' && i.status !== 'draft');
 
-  /* Six months of what was sold (invoiced) and how much of it has come in. */
+  /*
+   * Six months of what was truly sold and how much of it has come in.
+   *
+   * Sold is net: each invoice less the credit notes and return credits laid
+   * against it, so a price taken down or goods sent back bring the figure to
+   * what the sale really came to. Collected is money only; a credit is not
+   * cash, it is the sale getting smaller.
+   */
   const months: string[] = [];
   const now = new Date();
   for (let back = 5; back >= 0; back -= 1) {
     const d = new Date(now.getFullYear(), now.getMonth() - back, 1);
     months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
   }
+  const payments = await (scope
+    ? Promise.all((Array.isArray(scope) ? scope : [scope]).map((id) => listAccountPayments(id, 2000))).then((r) => r.flat())
+    : listPaymentsSince(`${months[0]}-01`)
+  ).catch(() => [] as Payment[]);
+  const credited = new Map<string, number>();
+  for (const p of payments) if (p.method === 'credit') credited.set(p.invoiceId, (credited.get(p.invoiceId) ?? 0) + p.amount);
   const trend: MonthTrend[] = months.map((month) => ({ month, sold: 0, collected: 0 }));
   const at = new Map(trend.map((row) => [row.month, row]));
   for (const invoice of invoices) {
     if (invoice.status === 'void' || invoice.status === 'draft') continue;
     const row = at.get(invoice.issuedOn.slice(0, 7));
     if (!row) continue;
-    row.sold += invoice.total;
-    row.collected += Math.min(invoice.total, invoice.amountPaid ?? 0);
+    const credit = Math.min(invoice.total, credited.get(invoice.id) ?? 0);
+    const net = invoice.total - credit;
+    row.sold += net;
+    row.collected += Math.max(0, Math.min(net, (invoice.amountPaid ?? 0) - credit));
   }
 
   return {
     openOrders: orders.filter((o) => o.status === 'pending_approval' || o.status === 'approved').length,
+    toDeliver: orders.filter((o) => o.status === 'approved').length,
     /* The super admin may sign any pending order (see ApprovalsPage), so every
        one is waiting on them; anybody else counts only those naming them. */
     awaitingMe: pending.filter((o) => input.role === 'super_admin' || (o.approvers ?? []).includes(input.uid)).length,

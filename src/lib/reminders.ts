@@ -12,7 +12,7 @@
 import { isAdmin } from './roles';
 import { count, naira } from './format';
 import { orderNet, priceShift } from './pricing';
-import type { Distributor, Invoice, Order, ReturnRecord, Role, Sale, StockAdjustment, StockPosition } from '@/types';
+import type { Bill, Distributor, Invoice, Order, ReturnRecord, Role, Sale, StockAdjustment, StockPosition } from '@/types';
 import { ADJUSTMENT_SIGNERS, SIDE_LABEL, sidesToSign } from './adjustments';
 import type { Task } from './tasks';
 
@@ -30,7 +30,8 @@ export type ReminderKey =
   | 'account-dormant'
   | 'sellout-quiet'
   | 'task-due'
-  | 'credit-unapplied';
+  | 'credit-unapplied'
+  | 'bill-due';
 
 /** `later` is worth knowing; the other two are worth doing something about. */
 export type Severity = 'critical' | 'warning' | 'later';
@@ -126,6 +127,8 @@ export interface ReminderInput {
   tasks?: Task[];
   /** Stock adjustments waiting for a signature. */
   adjustments?: StockAdjustment[];
+  /** Supplier bills still owed on (finance). */
+  bills?: Bill[];
 }
 
 /**
@@ -142,7 +145,7 @@ export function checkedKinds(role: Role): Set<string> {
   const kinds = ['approval', 'draft'];
   if (ADJUSTMENT_SIGNERS.includes(role)) kinds.push('adjustment');
   if (ops) kinds.push('fulfil', 'stock', 'return');
-  if (money) kinds.push('invoice', 'credit', 'credit-unapplied');
+  if (money) kinds.push('invoice', 'credit', 'credit-unapplied', 'bill');
   if (money || partner) kinds.push('overdue');
   if (office) kinds.push('dormant');
   if (role === 'sales_rep') kinds.push('sellout');
@@ -225,7 +228,7 @@ export function baseReminders(input: ReminderInput): Reminder[] {
         id: `fulfil:${order.id}`,
         key: 'order-unfulfilled',
         severity: days >= t.fulfilDays * 3 ? 'critical' : 'warning',
-        title: `${order.orderNumber} is approved but not fulfilled`,
+        title: `${order.orderNumber} is approved and waiting for its delivery note`,
         detail: `${order.distributorName}, ${naira(orderNet(order))}, approved ${ageLabel(order.approvedAt ?? order.createdAt)}.`,
         to: `${root}/orders`,
         since: order.approvedAt ?? order.createdAt,
@@ -423,6 +426,28 @@ export function baseReminders(input: ReminderInput): Reminder[] {
         since: claim.updatedAt ?? claim.createdAt,
         days: daysSince(claim.updatedAt ?? claim.createdAt),
         amount: left,
+      });
+    }
+  }
+
+  /* What we owe suppliers: late, or due within three days. */
+  if (money) {
+    const today = new Date().toISOString().slice(0, 10);
+    const soon = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    for (const bill of input.bills ?? []) {
+      const owed = bill.total - (bill.amountPaid ?? 0);
+      if (bill.status === 'void' || bill.status === 'paid' || owed <= 0 || bill.dueOn > soon) continue;
+      const lateBy = daysSince(bill.dueOn);
+      out.push({
+        id: `bill:${bill.id}`,
+        key: 'bill-due',
+        severity: bill.dueOn < today ? 'critical' : 'warning',
+        title: bill.dueOn < today ? `${bill.supplierName} is owed ${naira(owed)}, ${lateBy === 1 ? '1 day' : `${count(lateBy)} days`} late` : `Pay ${bill.supplierName} ${naira(owed)} by ${bill.dueOn}`,
+        detail: `${bill.billNumber}${bill.reference ? ` (${bill.reference})` : ''}, billed ${bill.issuedOn}, due ${bill.dueOn}.`,
+        to: `${root}/payables`,
+        since: bill.dueOn,
+        days: Math.max(0, lateBy),
+        amount: owed,
       });
     }
   }

@@ -62,8 +62,6 @@ import {
   type LucideIcon,
   IdCard,
   Contact,
-  Banknote,
-  BriefcaseBusiness,
   Calculator,
   Landmark,
   UsersRound,
@@ -72,6 +70,8 @@ import {
   Barcode,
   Newspaper,
   Send,
+  MapPinCheck,
+  HandCoins,
 } from 'lucide-react';
 import type { Role } from '@/types';
 import { isActionLocked } from './plans';
@@ -177,12 +177,6 @@ const EVERYONE: Role[] = [
 
 /** On the payroll: everyone inside the business except distributors, who are customers. */
 const PAYROLL: Role[] = ['super_admin', 'admin', 'staff', 'sales_rep', 'warehouse_manager', 'finance_manager', 'operations_manager', 'sales_support', 'hr'];
-/**
- * Opens HR. Same list as `HR_OFFICERS` in lib/hr.ts and `hrOfficer()` in
- * firestore.rules: the managers see all of it, the `hr` role sees attendance,
- * reissues, leave and holidays.
- */
-const HR_OFFICERS: Role[] = ['super_admin', 'admin', 'finance_manager', 'hr'];
 
 /* catalogue */
 
@@ -568,6 +562,15 @@ const ACTIONS: AppAction[] = [
     group: 'Finance',
   },
   {
+    id: 'payables',
+    label: 'Payables',
+    description: 'What we owe suppliers: bills from goods received, due dates, payments and each supplier’s statement.',
+    icon: HandCoins,
+    to: 'payables',
+    roles: ['super_admin', 'admin', 'finance_manager', 'operations_manager'],
+    group: 'Finance',
+  },
+  {
     id: 'reports',
     label: 'Reports',
     description: 'Sales, stock and debtors, as a spreadsheet, for whoever asked for it in Excel.',
@@ -590,20 +593,11 @@ const ACTIONS: AppAction[] = [
 
   /* team */
   {
-    id: 'hr-manage',
-    label: 'HR',
-    description: 'Attendance, leave and reissues, and for HR managers salaries, bonuses and running costs.',
-    icon: BriefcaseBusiness,
-    to: 'hr',
-    roles: HR_OFFICERS,
-    group: 'Team',
-  },
-  {
-    id: 'hr',
-    label: 'My pay',
-    description: 'Clock in and out, the countdown to salary day, and what this month has earned so far.',
-    icon: Banknote,
-    to: 'my-pay',
+    id: 'attendance',
+    label: 'Clock in',
+    description: 'Clock in and out wherever you are working, with your exact location. The super admin and administrator see and export everyone.',
+    icon: MapPinCheck,
+    to: 'attendance',
     roles: PAYROLL,
     group: 'Team',
   },
@@ -695,8 +689,8 @@ const ACTIONS: AppAction[] = [
 export const SECTION: Partial<Record<ActionGroup, { slug: string; quick: string[] }>> = {
   Sales: { slug: 'sales', quick: ['analytics', 'catalogue', 'leads', 'targets'] },
   Stock: { slug: 'stock', quick: ['products', 'stock-count', 'stock', 'returns'] },
-  Finance: { slug: 'finance', quick: ['finance', 'invoices', 'statement'] },
-  Team: { slug: 'team', quick: ['hr', 'hr-manage', 'company-info', 'org-cards'] },
+  Finance: { slug: 'finance', quick: ['finance', 'invoices', 'payables', 'statement'] },
+  Team: { slug: 'team', quick: ['attendance', 'company-info', 'org-cards'] },
   Company: { slug: 'company', quick: ['users', 'settings', 'setup'] },
 };
 
@@ -940,8 +934,9 @@ export const BAR: Record<Role, BarSlot[]> = {
   ],
   hr: [
     { id: 'home', label: 'Home' },
-    { id: 'hr-manage', label: 'HR' },
-    { id: 'hr', label: 'My pay' },
+    { id: 'attendance', label: 'Clock in' },
+    { id: 'company-info', label: 'Company' },
+    { id: 'org-cards', label: 'Cards' },
     { id: 'menu', label: 'Menu' },
     { id: 'profile', label: 'Profile' },
   ],

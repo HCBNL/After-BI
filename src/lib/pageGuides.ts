@@ -76,6 +76,11 @@ export const PAGE_GUIDES: Record<string, GuideSlide[]> = {
     { title: 'Download your data', body: 'Pick a report and a period, then download. Files open in Excel or Google Sheets.' },
     { title: 'Files for FounderBell', body: 'They have their own page: Finance, For FounderBell. Files from here are not the ones FounderBell takes.' },
   ],
+  Payables: [
+    { title: 'What we owe suppliers', body: 'Record a bill when goods come in. Its goods go into the depot you choose, and the bill is due by the supplier’s terms.' },
+    { title: 'Paying', body: 'Finance opens a bill and records each payment, in full or in parts. Reminders call out bills due within three days or late.' },
+    { title: 'Supplier statement', body: 'Every bill and payment for one supplier, with the balance we still owe. Print it to agree figures with them.' },
+  ],
   'For FounderBell': [
     { title: 'Download here, upload there', body: 'Pick the month (the one just closed is already picked), then download. In FounderBell, choose the file and import. Nothing to set.' },
     { title: 'Monthly sales', body: 'What each depot sold. In FounderBell: Operations, Sold from AfterBI.' },
@@ -103,12 +108,6 @@ export const PAGE_GUIDES: Record<string, GuideSlide[]> = {
     { title: 'Your number', body: 'The target you are carrying, and how far through it you are.' },
     { title: 'What counts', body: 'Targets count what is invoiced, paid or not.' },
     { title: 'The ranking', body: 'Scorecards ranks every rep and every distributor against target, by value.' },
-  ],
-  HR: [
-    { title: 'Attendance', body: 'See who clocked in each day, and correct a day when it is wrong. Drivers and field reps can be counted present without clocking in.' },
-    { title: 'Pay day and cycle', body: 'Pay moves to the working day before a day off. A cycle starting on the 24th runs to the 23rd of the next month.' },
-    { title: 'Leave', body: 'Approve or decline leave. Annual leave is 10 days a year, after one year with the company.' },
-    { title: 'Salaries', body: 'Each person’s monthly salary divided by the working days is their daily rate. Every day they clock in earns it.' },
   ],
   Setup: [
     { title: 'In this order', body: 'Depots first, then products and their OT, MT and SA prices, then distributors, then people. Each step needs the one before it.' },

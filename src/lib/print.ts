@@ -980,7 +980,7 @@ function build(job: PrintJob): { title: string; html: string } {
 
   return {
     title: doc.title,
-    html: `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" />
+    html: `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=794" />
       <title>${esc(doc.title)}</title><style>${BASE_CSS(brand)}</style></head>
       <body>${watermark(settings)}<div class="page">${doc.body}</div></body></html>`,
   };
@@ -1028,7 +1028,15 @@ export function printHtml(title: string, html: string): void {
 
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
-  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  /*
+   * The frame is a full A4 page wide, just kept off screen. Phones (iOS Safari
+   * above all) print a frame at its own on-screen width: a 0 wide frame made
+   * every table squeeze its one flexible column to a letter per line, the
+   * broken statement saved from a phone. A desktop re-lays out at paper
+   * width, which is why the same document printed fine there.
+   */
+  frame.style.cssText =
+    'position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;opacity:0;pointer-events:none';
   document.body.appendChild(frame);
 
   const win = frame.contentWindow;
@@ -1160,6 +1168,6 @@ export function printCountReport(input: {
 
   printHtml(
     input.number,
-    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" /><title>${esc(input.number)}</title><style>${BASE_CSS(brand)}</style></head><body>${watermark(settings)}<div class="page">${body}</div></body></html>`,
+    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=794" /><title>${esc(input.number)}</title><style>${BASE_CSS(brand)}</style></head><body>${watermark(settings)}<div class="page">${body}</div></body></html>`,
   );
 }

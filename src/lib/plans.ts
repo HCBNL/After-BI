@@ -69,7 +69,6 @@ export interface Feature {
 }
 
 export const FEATURES = [
-  { key: 'hr', label: 'HR and payroll', description: 'Salaries, clock in, holidays, bonuses and running costs.', actions: ['hr', 'hr-manage'] },
   { key: 'cards', label: 'ID and business cards', description: 'Staff ID cards and digital business cards.', actions: ['org-cards'] },
   { key: 'leads', label: 'Leads', description: 'The sales pipeline.', actions: ['leads'] },
   { key: 'smartLpo', label: 'Smart LPO', description: 'Orders read from a message or a photo into a priced LPO.', actions: ['smart-lpo'] },

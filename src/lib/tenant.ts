@@ -172,6 +172,9 @@ export const COLLECTIONS = {
   settings: 'settings',
   lpos: 'lpos',
   receipts: 'receipts',
+  suppliers: 'suppliers',
+  bills: 'bills',
+  billPayments: 'billPayments',
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;
