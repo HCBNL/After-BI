@@ -768,6 +768,70 @@ service cloud.firestore {
       allow delete: if immutable();
     }
 
+    /* Clock in and out, with the exact place. Everyone inside the business
+       clocks in for themselves, today only, at the server's time; a day is
+       closed once with a clock out and never changed. Kept outside orgs/{orgId}
+       so the office-wide read does not reach it: only the super admin and the
+       administrator read everyone's days, everyone else only their own. */
+    function clocker(orgId) {
+      return hasRole(orgId, ['super_admin', 'admin', 'staff', 'sales_rep', 'warehouse_manager', 'finance_manager', 'operations_manager', 'sales_support', 'hr']);
+    }
+    function spotOk(s) {
+      return s is map && s.keys().hasOnly(['lat', 'lng', 'acc'])
+        && s.lat is number && s.lat >= -90 && s.lat <= 90
+        && s.lng is number && s.lng >= -180 && s.lng <= 180
+        && s.acc is number && s.acc >= 0;
+    }
+    match /attendance/{orgId}/days/{id} {
+      allow read: if hasRole(orgId, ['super_admin', 'admin'])
+        || (clocker(orgId) && (id.matches(request.auth.uid + '_[0-9]{8}') || resource.data.uid == request.auth.uid));
+      allow create: if clocker(orgId)
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'role', 'day', 'inAt', 'inSpot', 'inPlace'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.day == lagosDay()
+        && id == request.auth.uid + '_' + string(request.resource.data.day)
+        && request.resource.data.inAt == request.time
+        && spotOk(request.resource.data.inSpot)
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        && (!('inPlace' in request.resource.data) || (request.resource.data.inPlace is string && request.resource.data.inPlace.size() <= 300));
+      allow update: if clocker(orgId)
+        && resource.data.uid == request.auth.uid
+        && !('outAt' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outAt', 'outSpot', 'outPlace'])
+        && request.resource.data.outAt == request.time
+        && spotOk(request.resource.data.outSpot)
+        && (!('outPlace' in request.resource.data) || (request.resource.data.outPlace is string && request.resource.data.outPlace.size() <= 300));
+      allow delete: if false;
+    }
+
+    /* Payables: suppliers, their bills and what we pay them. Operations and
+       finance record bills (goods in); only finance pays. Nothing deleted. */
+    match /orgs/{orgId}/suppliers/{supplierId} {
+      allow create, update: if hasRole(orgId, ['super_admin', 'admin', 'finance_manager', 'operations_manager'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0;
+      allow delete: if false;
+    }
+    match /orgs/{orgId}/bills/{billId} {
+      allow create: if hasRole(orgId, ['super_admin', 'admin', 'finance_manager', 'operations_manager'])
+        && request.resource.data.amountPaid == 0
+        && request.resource.data.status == 'open'
+        && request.resource.data.total > 0
+        && request.resource.data.createdBy == request.auth.uid;
+      /* Paid against, or voided before anything was paid. */
+      allow update: if hasRole(orgId, ['super_admin', 'admin', 'finance_manager'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['amountPaid', 'status', 'updatedAt'])
+        && request.resource.data.amountPaid >= resource.data.amountPaid
+        && request.resource.data.amountPaid <= resource.data.total
+        && (request.resource.data.status != 'void' || resource.data.amountPaid == 0);
+      allow delete: if false;
+    }
+    match /orgs/{orgId}/billPayments/{paymentId} {
+      allow create: if hasRole(orgId, ['super_admin', 'admin', 'finance_manager'])
+        && request.resource.data.recordedBy == request.auth.uid
+        && request.resource.data.amount > 0;
+      allow update, delete: if false;
+    }
+
     /* Money received onto a customer's account. Recorded by finance, never
        deleted; only how much of it invoices have drawn moves, upwards. */
     match /orgs/{orgId}/receipts/{receiptId} {
