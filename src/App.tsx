@@ -45,6 +45,8 @@ const StaffShellWithProviders = lazy(() =>
 const PortalHome = lazy(() => import('@/pages/home/PortalHome'));
 const AllActions = lazy(() => import('@/pages/home/AllActions'));
 const SectionPage = lazy(() => import('@/pages/home/SectionPage'));
+const AttendancePage = lazy(() => import('@/pages/team/AttendancePage'));
+const PayablesPage = lazy(() => import('@/pages/finance/PayablesPage'));
 const FounderBellPage = lazy(() => import('@/pages/finance/FounderBellPage'));
 
 const BlogIndex = lazy(() => import('@/pages/public/blog/BlogIndex'));
@@ -132,8 +134,6 @@ const WebsitePage = lazy(() => import('@/pages/platform/WebsitePage'));
 const HandbookPage = lazy(() => import('@/pages/platform/HandbookPage'));
 const GuidePage = lazy(() => import('@/pages/shared/GuidePage'));
 const TasksPage = lazy(() => import('@/pages/shared/TasksPage'));
-const HrPage = lazy(() => import('@/pages/hr/HrPage'));
-const HrManage = lazy(() => import('@/pages/hr/HrManage'));
 const CompanyInfo = lazy(() => import('@/pages/team/CompanyInfo'));
 const AuditLogPage = lazy(() => import('@/pages/admin/AuditLogPage'));
 const MyCards = lazy(() => import('@/pages/team/MyCards'));
@@ -194,22 +194,23 @@ function AdminOnly({ children }: { children: React.ReactNode }) {
 
 const OFFICE: Role[] = ['super_admin', 'admin', 'staff'];
 const OPS: Role[] = ['warehouse_manager', 'operations_manager', 'sales_support'];
-/** Same as `HR_OFFICERS` in lib/hr.ts and lib/tiles.ts, and `hrOfficer()` in the rules. */
-const HR_OFFICERS: Role[] = ['super_admin', 'admin', 'finance_manager', 'hr'];
+/** Payables: operations records supplier bills, finance pays them. */
+const PAYABLES: Role[] = ['super_admin', 'admin', 'finance_manager', 'operations_manager'];
+/** Clock in: everyone inside the business (same list as lib/attendance.ts). */
+const CLOCKERS: Role[] = ['super_admin', 'admin', 'staff', 'sales_rep', 'warehouse_manager', 'finance_manager', 'operations_manager', 'sales_support', 'hr'];
 
 /**
- * The Team screens every portal inside an organisation shares: My pay, the
- * staff ID card, the business card and Company info. A distributor gets only
- * Company info (they are customers, not staff).
+ * The Team screens every portal inside an organisation shares: the staff ID
+ * card, the business card and Company info. A distributor gets only Company
+ * info (they are customers, not staff).
+ *
+ * HR and payroll live in FounderBell now; their old addresses go home.
  */
-function teamRoutes(withHr: boolean) {
+function teamRoutes(_withHr?: boolean) {
   return [
-    ...(withHr
-      ? [
-          <Route key="hr" path="hr" element={<RequireRole roles={HR_OFFICERS}><HrManage /></RequireRole>} />,
-        ]
-      : []),
-    <Route key="my-pay" path="my-pay" element={<HrPage />} />,
+    <Route key="hr" path="hr" element={<Navigate to=".." replace />} />,
+    <Route key="my-pay" path="my-pay" element={<Navigate to=".." replace />} />,
+    <Route key="attendance" path="attendance" element={<RequireRole roles={CLOCKERS}><AttendancePage /></RequireRole>} />,
     /* The ID card and business card, one screen. The two old addresses open
        the matching tab, because both are in bookmarks and shared links. */
     <Route key="cards" path="cards" element={<MyCards />} />,
@@ -426,6 +427,7 @@ export default function App() {
             <Route path="finance" element={<RequireRole roles={['super_admin', 'admin']}><FinanceDashboardPage /></RequireRole>} />
             <Route path="invoices" element={<InvoicesPage />} />
             <Route path="statement" element={<StatementPage />} />
+            <Route path="payables" element={<RequireRole roles={PAYABLES}><PayablesPage /></RequireRole>} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="founderbell" element={<AdminOnly><FounderBellPage /></AdminOnly>} />
 
@@ -507,6 +509,7 @@ export default function App() {
             <Route path="targets" element={<TargetsPage />} />
             <Route path="invoices" element={<InvoicesPage />} />
             <Route path="statement" element={<StatementPage />} />
+            <Route path="payables" element={<RequireRole roles={PAYABLES}><PayablesPage /></RequireRole>} />
 
             {/*
               A SHARED PORTAL, TWO DIFFERENT JOBS.
@@ -584,6 +587,7 @@ export default function App() {
             <Route path="finance" element={<FinanceDashboardPage />} />
             <Route path="invoices" element={<InvoicesPage />} />
             <Route path="statement" element={<StatementPage />} />
+            <Route path="payables" element={<RequireRole roles={PAYABLES}><PayablesPage /></RequireRole>} />
             <Route path="credit" element={<CreditPage />} />
             <Route path="founderbell" element={<FounderBellPage />} />
             <Route path="returns" element={<ReturnsPage />} />
@@ -607,7 +611,7 @@ export default function App() {
             Their own portal rather than a seat in the office one, because the
             office portal routes orders, stock and invoices for everybody in it
             and an HR officer should not land on a screen whose every read the
-            rules will refuse. Home, HR, and the team screens.
+            rules will refuse. Home and the team screens; HR itself is in FounderBell.
           */}
           <Route
             path="/portal/people"

@@ -1943,7 +1943,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display
 
 /* IconArt: the petals behind every icon turn slowly, all the time. */
 @keyframes art-petal-turn { to { transform: rotate(360deg); } }
-.art-petal-spin { animation: art-petal-turn 28s linear infinite; will-change: transform; }
+.art-petal-spin { animation: art-petal-turn 18s linear infinite; will-change: transform; }
 @media (prefers-reduced-motion: reduce) { .art-petal-spin { animation: none; } }
 
 /*

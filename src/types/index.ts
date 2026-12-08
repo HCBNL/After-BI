@@ -900,6 +900,80 @@ export interface CreditNote {
   createdAt: string;
 }
 
+/* payables: what the business owes its suppliers */
+
+/** Someone the business buys from. */
+export interface Supplier {
+  id: string;
+  name: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  /** Days the supplier allows before a bill is due. */
+  termsDays: number;
+  bankName?: string;
+  accountNumber?: string;
+  accountName?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface BillLine {
+  /** Set for goods; absent for a cost like freight or clearing. */
+  productId?: string;
+  description: string;
+  unit?: string;
+  quantity: number;
+  unitCost: number;
+  amount: number;
+}
+
+/**
+ * A supplier's bill: goods (or a service) received, and what is owed for it.
+ * Recorded when the goods come in; the goods lines go into the depot's stock
+ * at the same moment. Paid in one go or in parts, each a `BillPayment`.
+ */
+export interface Bill {
+  id: string;
+  /** `BL202612001` */
+  billNumber: string;
+  supplierId: string;
+  supplierName: string;
+  /** The supplier's own invoice or waybill number. */
+  reference?: string;
+  issuedOn: string;
+  dueOn: string;
+  warehouseId?: string;
+  lines: BillLine[];
+  total: number;
+  amountPaid: number;
+  status: 'open' | 'part_paid' | 'paid' | 'void';
+  /** The goods lines went into stock when the bill was recorded. */
+  received: boolean;
+  note?: string;
+  createdBy: string;
+  createdByName: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+/** Money paid to a supplier against one bill. Never edited or deleted. */
+export interface BillPayment {
+  id: string;
+  /** `SP202612001` */
+  paymentNumber: string;
+  billId: string;
+  billNumber: string;
+  supplierId: string;
+  amount: number;
+  method: 'transfer' | 'cash' | 'cheque' | 'card';
+  reference?: string;
+  paidOn: string;
+  recordedBy: string;
+  recordedByName: string;
+  createdAt: string;
+}
+
 /**
  * Money received from a customer onto their account, before or after it is
  * owed: a transfer sent ahead of an order, or a payment against what they owe.
@@ -1084,6 +1158,12 @@ export interface OrgSettings {
   proformaValidityDays?: number;
   /** Set true once the setup checklist is done, to stop showing it. */
   setupComplete?: boolean;
+  /**
+   * How a delivery note is saved. Off (the default): the whole order goes out
+   * as ordered, one tap. On: sales support types what was actually supplied
+   * per line (60 of 100), only that is invoiced and the rest is not billed.
+   */
+  partialDelivery?: boolean;
   /** How long things may wait before the Reminders screen says something. See lib/reminders.ts. */
   reminders?: {
     approvalHours?: number;

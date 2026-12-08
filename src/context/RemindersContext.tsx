@@ -29,7 +29,7 @@ import { useToast } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useOptionalOrg } from '@/context/OrgContext';
 import { useAsync } from '@/hooks/useAsync';
-import { listInvoices, listOrders, listPendingAdjustments, listReturns, listSales, lowStock } from '@/lib/db';
+import { listInvoices, listOpenBills, listOrders, listPendingAdjustments, listReturns, listSales, lowStock } from '@/lib/db';
 import { ADJUSTMENT_SIGNERS } from '@/lib/adjustments';
 import { isAdmin, partnerScope } from '@/lib/roles';
 import { todayISO } from '@/lib/format';
@@ -185,10 +185,11 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
       /* An HR officer has no orders or invoices to be reminded of; only their own tasks. */
       if (role === 'hr') {
         setCheckedAt(new Date());
-        return { orders: [], invoices: [], stock: [], returns: [], sales: [], adjustments: [] };
+        return { orders: [], invoices: [], stock: [], returns: [], sales: [], adjustments: [], bills: [] };
       }
       const ops = isAdmin(role) || ['staff', 'operations_manager', 'warehouse_manager', 'sales_support'].includes(role);
-      const [orders, invoices, stock, returns, sales, adjustments] = await Promise.all([
+      const money = isAdmin(role) || role === 'finance_manager';
+      const [orders, invoices, stock, returns, sales, adjustments, bills] = await Promise.all([
         listOrders({ distributorId: scope, max: 300 }),
         listInvoices({ distributorId: scope, max: 300 }),
         ops ? lowStock() : Promise.resolve([]),
@@ -197,9 +198,10 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
           ? listSales({ distributorId: scope, from: new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10), max: 200 })
           : Promise.resolve([]),
         ADJUSTMENT_SIGNERS.includes(role) ? listPendingAdjustments().catch(() => []) : Promise.resolve([]),
+        money ? listOpenBills().catch(() => []) : Promise.resolve([]),
       ]);
       setCheckedAt(new Date());
-      return { orders, invoices, stock, returns, sales, adjustments };
+      return { orders, invoices, stock, returns, sales, adjustments, bills };
     },
     [user?.id, role, scope, live, tick],
     { handleError: false },
@@ -341,6 +343,7 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
       returns: data.returns,
       sales: data.sales,
       adjustments: data.adjustments,
+      bills: data.bills,
       distributors: org?.distributors ?? [],
     });
   }, [data, user, role, org?.settings?.reminders, org?.distributors]);
