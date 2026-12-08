@@ -19,6 +19,7 @@ import { useRef, useState } from 'react';
 import { ImagePlus, Trash2, Upload } from 'lucide-react';
 import { Hint, Spinner, useToast } from '@/components/ui';
 import { cloudinaryConfigured, imageUrl, uploadImage, type UploadKind } from '@/lib/cloudinary';
+import { cleanSignature } from '@/lib/cleanSignature';
 import { cn } from '@/lib/cn';
 
 interface Props {
@@ -52,6 +53,8 @@ interface Props {
    * unconfigured look broken. The panel prints it once instead.
    */
   quiet?: boolean;
+  /** A signature: the paper behind it is taken out before upload, every time. */
+  signature?: boolean;
 }
 
 export function ImagePicker({
@@ -67,6 +70,7 @@ export function ImagePicker({
   disabled = false,
   fill = false,
   quiet = false,
+  signature = false,
 }: Props) {
   const boxHeight = height ?? size;
   const input = useRef<HTMLInputElement>(null);
@@ -76,8 +80,9 @@ export function ImagePicker({
     if (!file) return;
     setBusy(true);
     try {
-      onChange(await uploadImage(file, kind));
-      toast.success('Picture uploaded', 'Remember to publish.');
+      const ready = signature ? await cleanSignature(file).catch(() => file) : file;
+      onChange(await uploadImage(ready, kind));
+      toast.success(signature ? 'Signature uploaded' : 'Picture uploaded', signature ? 'Background removed. Remember to save.' : 'Remember to publish.');
     } catch (error) {
       /* `uploadImage` throws sentences written for this moment, the file is
          too big, it is not an image, Cloudinary is unreachable. */
