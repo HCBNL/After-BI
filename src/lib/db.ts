@@ -2014,6 +2014,8 @@ export interface MonthTrend {
   month: string;
   sold: number;
   collected: number;
+  /** Credit notes and return credits laid against that month's invoices: sold is already net of them. */
+  credited: number;
 }
 
 /**
@@ -2065,7 +2067,7 @@ export async function getHomeSummary(input: {
   ).catch(() => [] as Payment[]);
   const credited = new Map<string, number>();
   for (const p of payments) if (p.method === 'credit') credited.set(p.invoiceId, (credited.get(p.invoiceId) ?? 0) + p.amount);
-  const trend: MonthTrend[] = months.map((month) => ({ month, sold: 0, collected: 0 }));
+  const trend: MonthTrend[] = months.map((month) => ({ month, sold: 0, collected: 0, credited: 0 }));
   const at = new Map(trend.map((row) => [row.month, row]));
   for (const invoice of invoices) {
     if (invoice.status === 'void' || invoice.status === 'draft') continue;
@@ -2074,6 +2076,7 @@ export async function getHomeSummary(input: {
     const credit = Math.min(invoice.total, credited.get(invoice.id) ?? 0);
     const net = invoice.total - credit;
     row.sold += net;
+    row.credited += credit;
     row.collected += Math.max(0, Math.min(net, (invoice.amountPaid ?? 0) - credit));
   }
 
