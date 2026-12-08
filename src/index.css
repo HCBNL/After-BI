@@ -377,6 +377,7 @@
   --chart-paid: #0aa158;
   --chart-sold: #2f6bff;
   --chart-owed: #f59e0b;
+  --chart-credit: #e11d48;
 
   /* validated categorical order: see README § Chart palette */
   --series-1: #2a6fd6;
@@ -435,6 +436,7 @@
     --chart-paid: #12a35e;
     --chart-sold: #5b8cff;
     --chart-owed: #c2850a;
+    --chart-credit: #fb7185;
 
     --series-1: #5d9bf0;
     --series-2: #35b894;
@@ -488,6 +490,7 @@
   --chart-paid: #12a35e;
   --chart-sold: #5b8cff;
   --chart-owed: #c2850a;
+  --chart-credit: #fb7185;
 
   --series-1: #5d9bf0;
   --series-2: #35b894;
