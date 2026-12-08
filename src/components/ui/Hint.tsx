@@ -58,145 +58,128 @@
  * takes it out of every ancestor, so the measurement is always true.
  */
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+/*
+ * December 2026: every (i) opens the same centred card as the page's own (i):
+ * the petal badge turning slowly, "About ...", the note and OK. One pattern
+ * everywhere, and it can never be clipped or run off the screen. Escape and
+ * taps on the card are stopped here, so a Hint inside a dialog closes only
+ * itself.
+ */
+
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Info, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
-
-/** Clearance from the window edge, so the panel never looks wedged in. */
-const MARGIN = 10;
+import { IconArt } from './IconArt';
 
 export function Hint({
   children,
   label = 'Why this matters',
   className,
-  align = 'left',
 }: {
   children: ReactNode;
-  /** What the button announces to a screen reader. Name the subject. */
+  /** What the button announces and the card's heading. Name the subject. */
   label?: string;
   className?: string;
-  /** `right` when the (i) sits at the end of a row rather than after a label. */
+  /** Kept so no call site breaks; the card is always centred now. */
   align?: 'left' | 'right';
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  const btn = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLSpanElement>(null);
-  const [at, setAt] = useState<{ top: number; left: number } | null>(null);
+  const ok = useRef<HTMLButtonElement>(null);
+  const heading = label.trim() || 'About this';
 
-  /**
-   * Put the panel where it actually fits.
-   *
-   * Below the button by default, flipped above when the space below is too
-   * tight and there is more of it above, and pulled back inside whichever
-   * side edge it would have crossed. Measured from the rendered panel rather
-   * than a guess at its width, because the text decides how wide it is.
-   */
-  const place = useCallback(() => {
-    const b = btn.current?.getBoundingClientRect();
-    const p = panel.current?.getBoundingClientRect();
-    if (!b || !p) return;
-
-    const below = window.innerHeight - b.bottom - MARGIN;
-    const flip = p.height > below && b.top - MARGIN > below;
-
-    const preferred = align === 'right' ? b.right - p.width : b.left;
-    const left = Math.min(Math.max(MARGIN, preferred), window.innerWidth - p.width - MARGIN);
-    const top = flip ? b.top - p.height - 6 : b.bottom + 6;
-    setAt({ top, left });
-  }, [align]);
-
-  /* Measure once the panel exists, before the browser paints it. */
-  useLayoutEffect(() => {
-    if (open) place();
-  }, [open, place]);
-
-  /* Scrolling or resizing moves the button, so the panel follows or closes. */
   useEffect(() => {
     if (!open) return;
-    const onScroll = () => place();
-    window.addEventListener('scroll', onScroll, true);
-    window.addEventListener('resize', onScroll);
-    /* Escape closes the note only, not the dialog it sits in: caught first, then stopped. */
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
       setOpen(false);
     };
-    /* A tap anywhere else puts it away. */
-    const onDown = (e: PointerEvent) => {
-      const t = e.target as Node;
-      if (!panel.current?.contains(t) && !btn.current?.contains(t)) setOpen(false);
-    };
     window.addEventListener('keydown', onKey, true);
-    document.addEventListener('pointerdown', onDown, true);
-    return () => {
-      window.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('resize', onScroll);
-      window.removeEventListener('keydown', onKey, true);
-      document.removeEventListener('pointerdown', onDown, true);
-    };
-  }, [open, place]);
+    ok.current?.focus();
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [open]);
+
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
   return (
     <span className={cn('inline-flex', className)}>
-      <button
-        ref={btn}
-        type="button"
-        onClick={() => setOpen((v) => !v)}
+      <span
+        /* A span, not a button: a note stays readable inside a disabled (read only) form. */
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen(true);
+        }}
+        onClick={(e) => {
+          /* Inside a <label>, a tap must not also flip the switch or tick the box. */
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen(true);
+        }}
+        aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={id}
         aria-label={label}
         title={label}
         className={cn(
-          'inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full',
+          'inline-flex h-[18px] w-[18px] shrink-0 cursor-pointer items-center justify-center rounded-full',
           'text-muted transition-colors hover:bg-[var(--surface-sunken)] hover:text-brand-700',
           'focus:outline-none focus:ring-2 focus:ring-brand-500/40',
           open && 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300',
         )}
       >
         <Info size={13} />
-      </button>
+      </span>
 
       {open &&
         createPortal(
-        /*
-         * Fixed, so opening it neither pushes the card's contents down nor
-         * lets an ancestor with hidden overflow cut it off. `max-w` rather
-         * than a fixed width: on a phone it fills the column, on a desktop it
-         * stays a readable measure.
-         *
-         * Hidden until placed. The first paint happens at 0,0 so the panel
-         * can be measured, and showing that frame would read as the tooltip
-         * jumping in from the corner of the screen.
-         */
-        <span
-          ref={panel}
-          id={id}
-          role="note"
-          style={{ top: at?.top ?? 0, left: at?.left ?? 0, visibility: at ? 'visible' : 'hidden' }}
-          className={cn(
-            'fixed z-[90] block w-max max-w-[min(19rem,calc(100vw-1.25rem))] rounded-xl border border-hairline',
-            /* `text-left` explicitly: a Hint inside a centred block (an empty
-               state) would otherwise inherit `text-center` and set its
-               paragraph ragged on both edges, which is hard to read. */
-            'surface-card p-3 pr-7 text-left text-caption leading-relaxed text-secondary shadow-card',
-          )}
-        >
-          {children}
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            aria-label="Close"
-            className="absolute right-1.5 top-1.5 rounded-md p-1 text-muted transition-colors hover:bg-[var(--surface-sunken)]"
+          <div
+            className="fixed inset-0 z-[96] flex items-center justify-center bg-black/60 p-5 backdrop-blur-sm animate-fade-in"
+            role="presentation"
+            onPointerDown={stop}
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpen(false);
+            }}
           >
-            <X size={12} />
-          </button>
-        </span>,
+            <div
+              id={id}
+              role="dialog"
+              aria-modal="true"
+              aria-label={heading}
+              onClick={stop}
+              className="relative w-full max-w-[420px] rounded-[32px] surface-card px-7 pb-7 pt-12 text-center shadow-pop animate-scale-in"
+            >
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close"
+                className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full border border-hairline text-primary transition-colors hover:bg-[var(--surface-sunken)]"
+              >
+                <X size={20} aria-hidden />
+              </button>
+              <div className="flex justify-center">
+                <IconArt icon={Info} id="about" tone="purple" size={68} halo={0.3} spin />
+              </div>
+              <h2 className="mt-5 font-display text-title font-extrabold tracking-[-0.02em] text-primary">{heading}</h2>
+              <div className="mt-3 text-body leading-relaxed text-secondary">{children}</div>
+              <button
+                ref={ok}
+                type="button"
+                onClick={() => setOpen(false)}
+                className="mt-7 h-12 w-full rounded-full bg-brand-700 text-body font-semibold text-white shadow-sm transition-colors hover:bg-brand-800 dark:bg-brand-500 dark:text-brand-950 dark:hover:bg-brand-400"
+              >
+                OK
+              </button>
+            </div>
+          </div>,
           document.body,
         )}
     </span>
   );
 }
-

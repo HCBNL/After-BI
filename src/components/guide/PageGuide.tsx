@@ -99,7 +99,7 @@ function GuideCard({ title, slide, onClose }: { title: string; slide: GuideSlide
           <X size={20} aria-hidden />
         </button>
         <div className="flex justify-center">
-          <IconArt icon={action?.icon ?? Info} id={action?.id ?? title} size={68} halo={0.3} />
+          <IconArt icon={action?.icon ?? Info} id={action?.id ?? title} size={68} halo={0.3} spin />
         </div>
         <h2 className="mt-5 font-display text-title font-extrabold tracking-[-0.02em] text-primary">{`About ${title}`}</h2>
         <p className="mt-3 text-body leading-relaxed text-secondary">{slide.body}</p>

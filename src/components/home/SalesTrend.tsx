@@ -1,7 +1,7 @@
 /**
  * Home's one picture of the business: six months of sales, as two lines.
  *
- * The blue line is what was invoiced each month, the green line how much of it
+ * The blue line is what was sold each month, net of credit notes and returns, the green line how much of it
  * has been paid. The amber gap between them is what is still owed: the wider
  * the gap, the more is outstanding. Three figures above the chart double as
  * its key. Hover (or tap) a month for its numbers.

@@ -31,6 +31,8 @@ export interface TodoItem {
   state: 'todo' | 'done' | 'info';
   /** Shown as a badge on a `todo` row: how many are waiting. */
   count?: number;
+  /** The kind's own colour on a `todo` row (as on the Reminders page), so rows tell apart at a glance. */
+  color?: string;
 }
 
 const PLATE = {
@@ -112,7 +114,8 @@ export function TodoCard({
                   className="flex items-center gap-3 rounded-2xl px-1.5 py-2 transition-colors hover:bg-[var(--surface-sunken)] active:bg-[var(--surface-sunken)]"
                 >
                   <span
-                    className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px]', PLATE[item.state])}
+                    className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px]', !(item.state === 'todo' && item.color) && PLATE[item.state])}
+                    style={item.state === 'todo' && item.color ? { backgroundColor: `${item.color}1f`, color: item.color } : undefined}
                     aria-hidden
                   >
                     {item.state === 'done' ? <Check size={18} strokeWidth={2.6} /> : <Icon size={18} strokeWidth={2} />}
