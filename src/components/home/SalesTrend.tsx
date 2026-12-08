@@ -4,7 +4,8 @@
  * The blue line is what was sold each month, net of credit notes and returns, the green line how much of it
  * has been paid. The amber gap between them is what is still owed: the wider
  * the gap, the more is outstanding. Three figures above the chart double as
- * its key. Hover (or tap) a month for its numbers.
+ * its key (a laptop adds a fourth: the credit notes Sold is already net of).
+ * Hover (or tap) a month for its numbers.
  *
  * It replaces the old brief and order trail: no paragraphs, no stops, no
  * "X is at 866% of its limit". A reader who knows the business reads the lines.
@@ -62,7 +63,8 @@ export function SalesTrend({
     const sold = trend.reduce((s, r) => s + r.sold, 0);
     const collected = trend.reduce((s, r) => s + r.collected, 0);
     const best = trend.reduce<MonthTrend | null>((top, r) => (r.sold > (top?.sold ?? 0) ? r : top), null);
-    return { sold, collected, owed: Math.max(0, sold - collected), best };
+    const credited = trend.reduce((s, r) => s + (r.credited ?? 0), 0);
+    return { sold, collected, credited, owed: Math.max(0, sold - collected), best };
   }, [trend]);
 
   const height = width >= 640 ? 230 : 190;
@@ -88,10 +90,12 @@ export function SalesTrend({
         </div>
 
         {/* The key, with the totals in it. */}
-        <dl className="grid w-full grid-cols-3 gap-3 sm:w-auto sm:gap-8">
+        {/* A phone keeps the basic three; a laptop adds the credit notes already taken off Sold. */}
+        <dl className="grid w-full grid-cols-3 gap-3 sm:w-auto sm:gap-8 lg:grid-cols-4">
           <Figure label="Sold" value={totals.sold} swatch="var(--chart-sold)" line />
           <Figure label="Collected" value={totals.collected} swatch="var(--chart-paid)" line />
           <Figure label="Still owed" value={totals.owed} swatch="var(--chart-owed)" />
+          <Figure label="Credit notes" value={totals.credited} swatch="var(--chart-credit)" className="hidden lg:block" />
         </dl>
       </div>
 
@@ -243,9 +247,9 @@ export function SalesTrend({
   );
 }
 
-function Figure({ label, value, swatch, line }: { label: string; value: number; swatch?: string; line?: boolean }) {
+function Figure({ label, value, swatch, line, className }: { label: string; value: number; swatch?: string; line?: boolean; className?: string }) {
   return (
-    <div className="min-w-0">
+    <div className={cn('min-w-0', className)}>
       <dt className="flex items-center gap-1.5 text-caption font-semibold text-muted">
         {swatch && (
           <span
@@ -273,13 +277,14 @@ function Tooltip({ left, top, row }: { left: number; top: number; row: MonthTren
       <TipRow label="Sold" value={row.sold} swatch="var(--chart-sold)" />
       <TipRow label="Collected" value={row.collected} swatch="var(--chart-paid)" />
       <TipRow label="Still owed" value={owed} swatch="var(--chart-owed)" />
+      {(row.credited ?? 0) > 0 && <TipRow label="Credit notes" value={row.credited} swatch="var(--chart-credit)" className="hidden lg:flex" />}
     </div>
   );
 }
 
-function TipRow({ label, value, swatch }: { label: string; value: number; swatch?: string }) {
+function TipRow({ label, value, swatch, className }: { label: string; value: number; swatch?: string; className?: string }) {
   return (
-    <p className="mt-1 flex items-center justify-between gap-3 text-caption">
+    <p className={cn('mt-1 flex items-center justify-between gap-3 text-caption', className)}>
       <span className="flex items-center gap-1.5 text-secondary">
         {swatch && <span className="h-2 w-2 rounded-[2px]" style={{ background: swatch }} aria-hidden />}
         {label}

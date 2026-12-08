@@ -164,7 +164,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'surface-card rounded-2xl border border-hairline shadow-card',
+        'surface-card rounded-[22px] border border-hairline shadow-card',
         padded && 'p-5 sm:p-6',
         className,
       )}
