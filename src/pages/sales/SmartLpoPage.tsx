@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Check, FileDown, Plus, Save, Sparkles, Trash2, X } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
-import { Badge, Button, Card, EmptyState, Field, IconButton, Input, Modal, SearchInput, Select, Textarea, useToast } from '@/components/ui';
+import { Badge, Button, Card, Field, IconButton, Input, Modal, SearchInput, Select, Textarea, useToast } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useOrg } from '@/context/OrgContext';
 import { cn } from '@/lib/cn';
@@ -205,18 +205,25 @@ export default function SmartLpoPage() {
         description="Paste an order or snap a photo. Items are matched and priced, ready to check. Nothing is kept unless you save."
       />
 
+      {/*
+        * Two cards of one height, on one rhythm: every gap inside is 20px
+        * (space-y-5), every control 44px high, and each card ends on a footer
+        * row divided by a hairline, so the two bottoms line up on a laptop.
+        */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {/* the message */}
-        <Card className="self-start">
-          <Field label="The order, as it was sent">
-            <Textarea
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              rows={10}
-              placeholder={'Good morning sir\nPls send 10 ctns Indomie chicken, 5 ctn Golden Penny spaghetti\n2 bags sugar'}
-            />
-          </Field>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <Card className="flex flex-col">
+          <h2 className="text-lead font-bold tracking-[-0.01em] text-primary">The order, as it was sent</h2>
+          <Textarea
+            aria-label="The order, as it was sent"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={9}
+            className="mt-4 min-h-[220px] flex-1 resize-none"
+            placeholder={'Good morning sir\nPls send 10 ctns Indomie chicken, 5 ctn Golden Penny spaghetti\n2 bags sugar'}
+          />
+
+          <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-2">
             <Field label="Price list">
               <Select value={tier} onChange={(e) => changeTier(e.target.value as PriceTier)}>
                 {PRICE_TIERS.map((t) => (
@@ -226,27 +233,33 @@ export default function SmartLpoPage() {
                 ))}
               </Select>
             </Field>
-            <div className="flex items-end gap-2">
-              <Button className="flex-1" icon={<Sparkles size={16} />} onClick={() => read()} disabled={reading !== null}>
-                Read order
-              </Button>
-              <IconButton label="Snap or upload a photo" onClick={() => photo.current?.click()} disabled={reading !== null}>
-                <Camera size={18} />
-              </IconButton>
-              <input ref={photo} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void fromPhoto(e.target.files?.[0])} />
-            </div>
+            <Button icon={<Sparkles size={16} />} onClick={() => read()} disabled={reading !== null}>
+              Read order
+            </Button>
+            <IconButton label="Snap or upload a photo" className="h-11 w-11 rounded-full border border-hairline" onClick={() => photo.current?.click()} disabled={reading !== null}>
+              <Camera size={18} />
+            </IconButton>
+            <input ref={photo} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void fromPhoto(e.target.files?.[0])} />
           </div>
-          {reading !== null && (
-            <p className="mt-3 text-label text-secondary">Reading the photo… {Math.round(reading * 100)}%</p>
-          )}
-          <p className="mt-4 text-label text-secondary">
-            Photos are read on this device. Clear screenshots and printed orders read best; handwriting may need a few fixes.
+
+          <p className="mt-5 border-t border-hairline pt-4 text-label text-muted">
+            {reading !== null
+              ? `Reading the photo… ${Math.round(reading * 100)}%`
+              : 'Photos are read on this device. Clear screenshots and printed orders read best; handwriting may need a few fixes.'}
           </p>
         </Card>
 
         {/* the LPO */}
-        <Card>
-          <div className="grid gap-4 sm:grid-cols-2">
+        <Card className="flex flex-col">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-lead font-bold tracking-[-0.01em] text-primary">The LPO</h2>
+            <p className="truncate text-label text-secondary">
+              <span className="notranslate font-semibold text-primary">{number}</span> · {TIER_LABEL[tier]}
+              {savedId && <span> · saved</span>}
+            </p>
+          </div>
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field label="Customer">
               <Input value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder="Who the order is from" />
             </Field>
@@ -254,16 +267,12 @@ export default function SmartLpoPage() {
               <Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="Optional" />
             </Field>
           </div>
-          <p className="mt-3 text-label text-secondary">
-            <span className="notranslate font-semibold text-primary">{number}</span> · {TIER_LABEL[tier]}
-            {savedId && <span> · saved</span>}
-          </p>
 
-          <div className="mt-5 space-y-3">
+          <div className="mt-5 flex-1 space-y-3">
             {!lines.length && (
-              <div>
-                <EmptyState title="No items yet" className="py-6" />
-                <p className="text-center text-label text-secondary">Paste the order and press Read order, or add an item by hand.</p>
+              <div className="flex min-h-[148px] flex-col items-center justify-center rounded-2xl border border-dashed border-hairline px-4 py-6 text-center">
+                <p className="font-semibold text-primary">No items yet</p>
+                <p className="mt-1 text-label text-secondary">Paste the order and press Read order, or add an item by hand.</p>
               </div>
             )}
             {lines.map((l, i) => {
@@ -304,17 +313,17 @@ export default function SmartLpoPage() {
             })}
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="mt-4 flex items-center justify-between gap-3">
             <Button variant="outline" size="sm" icon={<Plus size={15} />} onClick={() => setLines((ls) => [...ls, blankLine()])}>
               Add item
             </Button>
-            <p className="text-right">
-              <span className="text-label text-secondary">Total </span>
-              <span className="text-[22px] font-bold text-primary">{naira(total)}</span>
+            <p className="flex items-baseline gap-2">
+              <span className="text-label text-secondary">Total</span>
+              <span className="tabular text-title font-bold text-primary">{naira(total)}</span>
             </p>
           </div>
 
-          <Field label="Note" className="mt-4">
+          <Field label="Note" className="mt-5">
             <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Delivery, payment terms, anything to add" />
           </Field>
 
@@ -324,14 +333,14 @@ export default function SmartLpoPage() {
             </p>
           )}
 
-          <div className="mt-5 flex flex-wrap gap-2">
+          <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
             <Button icon={<FileDown size={16} />} loading={busy === 'pdf'} disabled={!lines.length} onClick={() => void exportPdf()}>
               Export PDF
             </Button>
             <Button variant="outline" icon={<Save size={16} />} loading={busy === 'save'} disabled={!lines.length} onClick={() => void save()}>
               {savedId ? 'Save changes' : 'Save'}
             </Button>
-            <Button variant="ghost" icon={<X size={16} />} onClick={fresh}>
+            <Button variant="ghost" icon={<X size={16} />} onClick={fresh} className="ml-auto">
               Start again
             </Button>
           </div>
