@@ -47,6 +47,7 @@ const AllActions = lazy(() => import('@/pages/home/AllActions'));
 const SectionPage = lazy(() => import('@/pages/home/SectionPage'));
 const AttendancePage = lazy(() => import('@/pages/team/AttendancePage'));
 const PayablesPage = lazy(() => import('@/pages/finance/PayablesPage'));
+const SuppliersPage = lazy(() => import('@/pages/finance/SuppliersPage'));
 const FounderBellPage = lazy(() => import('@/pages/finance/FounderBellPage'));
 
 const BlogIndex = lazy(() => import('@/pages/public/blog/BlogIndex'));
@@ -428,6 +429,7 @@ export default function App() {
             <Route path="invoices" element={<InvoicesPage />} />
             <Route path="statement" element={<StatementPage />} />
             <Route path="payables" element={<RequireRole roles={PAYABLES}><PayablesPage /></RequireRole>} />
+            <Route path="suppliers" element={<RequireRole roles={PAYABLES}><SuppliersPage /></RequireRole>} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="founderbell" element={<AdminOnly><FounderBellPage /></AdminOnly>} />
 
@@ -510,6 +512,7 @@ export default function App() {
             <Route path="invoices" element={<InvoicesPage />} />
             <Route path="statement" element={<StatementPage />} />
             <Route path="payables" element={<RequireRole roles={PAYABLES}><PayablesPage /></RequireRole>} />
+            <Route path="suppliers" element={<RequireRole roles={PAYABLES}><SuppliersPage /></RequireRole>} />
 
             {/*
               A SHARED PORTAL, TWO DIFFERENT JOBS.
@@ -588,6 +591,7 @@ export default function App() {
             <Route path="invoices" element={<InvoicesPage />} />
             <Route path="statement" element={<StatementPage />} />
             <Route path="payables" element={<RequireRole roles={PAYABLES}><PayablesPage /></RequireRole>} />
+            <Route path="suppliers" element={<RequireRole roles={PAYABLES}><SuppliersPage /></RequireRole>} />
             <Route path="credit" element={<CreditPage />} />
             <Route path="founderbell" element={<FounderBellPage />} />
             <Route path="returns" element={<ReturnsPage />} />

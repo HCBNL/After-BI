@@ -905,10 +905,28 @@ export interface CreditNote {
 /** Someone the business buys from. */
 export interface Supplier {
   id: string;
+  /** Trading name, as on their invoices. */
   name: string;
+  /** Who we deal with there. */
+  contactName?: string;
+  /** As on the CAC certificate, if different from the trading name. */
+  registeredName?: string;
+  /** RC or BN number. */
+  cacNumber?: string;
+  /** Tax identification number, for withholding tax and VAT records. */
+  tin?: string;
+  website?: string;
+  logoUrl?: string;
+  /** What they supply: goods, haulage, clearing, packaging… */
+  supplies?: string;
   phone?: string;
   email?: string;
   address?: string;
+  /** Nigerian state. */
+  location?: string;
+  /** Inactive: kept for history, not offered on a new bill. */
+  status?: 'active' | 'inactive';
+  note?: string;
   /** Days the supplier allows before a bill is due. */
   termsDays: number;
   bankName?: string;
