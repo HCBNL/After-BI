@@ -8,24 +8,27 @@
  * week or late. Each supplier has a statement, like a customer's, the other
  * way round: what they billed, what we paid, what we still owe.
  *
- * Three views in one picker: Bills, Suppliers, Statement.
+ * Two views in one picker: Bills and Supplier statement. The suppliers
+ * themselves have their own page (Finance, Suppliers).
  */
-import { useMemo, useState } from 'react';
-import { Ban, HandCoins, Pencil, Plus, Printer, Trash2, Truck } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Ban, HandCoins, Plus, Printer, Trash2, Truck } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { CardStrip } from '@/components/ui/CardStrip';
 import { Badge, Button, ConfirmDialog, DateField, Drawer, EmptyState, Field, Hint, Input, Modal, SectionMenu, Select, StatTile, Switch, useToast } from '@/components/ui';
 import { useAuth } from '@/context/AuthContext';
 import { useOrg } from '@/context/OrgContext';
 import { useAsync } from '@/hooks/useAsync';
-import { listBillPayments, listBills, listSuppliers, payBill, recordBill, saveSupplier, voidBill } from '@/lib/db';
+import { listBillPayments, listBills, listSuppliers, payBill, recordBill, voidBill } from '@/lib/db';
+import { SupplierForm } from '@/pages/finance/SuppliersPage';
 import { formatDate, naira, nairaShort, todayISO } from '@/lib/format';
 import { isFinance, isOperations } from '@/lib/roles';
 import { printHtml } from '@/lib/print';
 import { cn } from '@/lib/cn';
 import type { Bill, BillPayment, Supplier } from '@/types';
 
-type View = 'bills' | 'suppliers' | 'statement';
+type View = 'bills' | 'statement';
 
 const owedOn = (b: Bill) => (b.status === 'void' ? 0 : Math.max(0, b.total - (b.amountPaid ?? 0)));
 const late = (b: Bill) => owedOn(b) > 0 && b.dueOn < todayISO();
@@ -41,7 +44,10 @@ function statusOf(b: Bill): { label: string; tone: 'good' | 'critical' | 'warnin
 export default function PayablesPage() {
   const { user } = useAuth();
   const toast = useToast();
-  const [view, setView] = useState<View>('bills');
+  /* Suppliers opens this page straight on a statement (?view=statement&supplier=) or a new bill (?record=). */
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [view, setView] = useState<View>(params.get('view') === 'statement' ? 'statement' : 'bills');
   const [tick, setTick] = useState(0);
   const reload = () => setTick((n) => n + 1);
 
@@ -50,7 +56,13 @@ export default function PayablesPage() {
   const [recording, setRecording] = useState(false);
   const [editing, setEditing] = useState<Partial<Supplier> | null>(null);
   const [open, setOpen] = useState<Bill | null>(null);
-  const [statementOf, setStatementOf] = useState('');
+  const [statementOf, setStatementOf] = useState(params.get('supplier') ?? '');
+  const [recordFor, setRecordFor] = useState(params.get('record') ?? '');
+  useEffect(() => {
+    if (params.get('record')) setRecording(true);
+    if (params.toString()) setParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (!user) return null;
   const pays = isFinance(user.role);
@@ -67,9 +79,14 @@ export default function PayablesPage() {
         title="Payables"
         description="What we owe our suppliers: bills from goods received, when each is due, and what has been paid."
         actions={
-          <Button size="sm" icon={<Plus size={16} />} onClick={() => (view === 'suppliers' ? setEditing({ termsDays: 30 }) : setRecording(true))}>
-            {view === 'suppliers' ? 'Add supplier' : 'Record a bill'}
-          </Button>
+          <>
+            <Button size="sm" variant="outline" icon={<Truck size={15} />} onClick={() => navigate('../suppliers')}>
+              Suppliers
+            </Button>
+            <Button size="sm" icon={<Plus size={16} />} onClick={() => setRecording(true)}>
+              Record a bill
+            </Button>
+          </>
         }
       />
 
@@ -86,7 +103,6 @@ export default function PayablesPage() {
         onChange={(id) => setView(id as View)}
         items={[
           { id: 'bills', label: 'Bills', count: live.filter((b) => owedOn(b) > 0).length },
-          { id: 'suppliers', label: 'Suppliers', count: suppliers.data?.length },
           { id: 'statement', label: 'Supplier statement' },
         ]}
       />
@@ -120,40 +136,21 @@ export default function PayablesPage() {
           </ul>
         ))}
 
-      {view === 'suppliers' &&
-        ((suppliers.data ?? []).length === 0 && !suppliers.loading ? (
-          <EmptyState icon={<Truck size={22} />} title="No suppliers yet" description="Add the companies you buy from." />
-        ) : (
-          <ul className="surface-card divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-hairline shadow-card">
-            {(suppliers.data ?? []).map((s) => {
-              const theirs = live.filter((b) => b.supplierId === s.id).reduce((t, b) => t + owedOn(b), 0);
-              return (
-                <li key={s.id} className="flex items-center gap-3 px-4 py-3">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-label font-semibold text-primary">{s.name}</span>
-                    <span className="block truncate text-caption text-muted">{[s.phone, `${s.termsDays} days to pay`].filter(Boolean).join(' · ')}</span>
-                  </span>
-                  <span className="tabular text-label font-bold text-primary">{theirs ? naira(theirs, true) : <span className="font-normal text-muted">Nothing owed</span>}</span>
-                  <Button variant="ghost" size="sm" onClick={() => { setStatementOf(s.id); setView('statement'); }}>
-                    Statement
-                  </Button>
-                  <Button variant="ghost" size="sm" icon={<Pencil size={14} />} aria-label={`Edit ${s.name}`} onClick={() => setEditing(s)} />
-                </li>
-              );
-            })}
-          </ul>
-        ))}
-
       {view === 'statement' && <SupplierStatement suppliers={suppliers.data ?? []} bills={all} chosen={statementOf} onChoose={setStatementOf} />}
 
       {recording && (
         <RecordBill
-          suppliers={suppliers.data ?? []}
+          suppliers={(suppliers.data ?? []).filter((x) => (x.status ?? 'active') === 'active')}
+          initialSupplier={recordFor}
           canReceive={isOperations(user.role)}
           onAddSupplier={() => setEditing({ termsDays: 30 })}
-          onClose={() => setRecording(false)}
+          onClose={() => {
+            setRecording(false);
+            setRecordFor('');
+          }}
           onDone={(n) => {
             setRecording(false);
+            setRecordFor('');
             toast.success(`${n} recorded`, 'It is on the list of what we owe, due by the supplier’s terms.');
             reload();
           }}
@@ -163,9 +160,11 @@ export default function PayablesPage() {
         <SupplierForm
           value={editing}
           onClose={() => setEditing(null)}
-          onDone={() => {
+          onDone={(name, id) => {
             setEditing(null);
+            setRecordFor(id);
             reload();
+            toast.success(`${name} saved`);
           }}
         />
       )}
@@ -192,12 +191,14 @@ interface DraftLine {
 
 function RecordBill({
   suppliers,
+  initialSupplier,
   canReceive,
   onAddSupplier,
   onClose,
   onDone,
 }: {
   suppliers: Supplier[];
+  initialSupplier?: string;
   canReceive: boolean;
   onAddSupplier: () => void;
   onClose: () => void;
@@ -206,7 +207,11 @@ function RecordBill({
   const { user } = useAuth();
   const { warehouses, defaultWarehouse, products } = useOrg();
   const toast = useToast();
-  const [supplierId, setSupplierId] = useState(suppliers[0]?.id ?? '');
+  const [supplierId, setSupplierId] = useState(initialSupplier && suppliers.some((x) => x.id === initialSupplier) ? initialSupplier : suppliers[0]?.id ?? '');
+  /* A supplier added from here is chosen as soon as the list has it. */
+  useEffect(() => {
+    if (initialSupplier && suppliers.some((x) => x.id === initialSupplier)) setSupplierId(initialSupplier);
+  }, [initialSupplier, suppliers]);
   const [reference, setReference] = useState('');
   const [issuedOn, setIssuedOn] = useState(todayISO());
   const [depot, setDepot] = useState(defaultWarehouse?.id ?? warehouses[0]?.id ?? '');
@@ -357,69 +362,6 @@ function RecordBill({
             </Hint>
           </div>
         )}
-      </div>
-    </Modal>
-  );
-}
-
-/* supplier form */
-
-function SupplierForm({ value, onClose, onDone }: { value: Partial<Supplier>; onClose: () => void; onDone: () => void }) {
-  const toast = useToast();
-  const [s, setS] = useState<Partial<Supplier>>(value);
-  const [busy, setBusy] = useState(false);
-  const save = async () => {
-    setBusy(true);
-    try {
-      await saveSupplier({
-        id: s.id,
-        name: s.name ?? '',
-        phone: s.phone,
-        email: s.email,
-        address: s.address,
-        termsDays: Number(s.termsDays ?? 0),
-        bankName: s.bankName,
-        accountNumber: s.accountNumber,
-        accountName: s.accountName,
-      });
-      toast.success(s.id ? 'Supplier saved' : 'Supplier added');
-      onDone();
-    } catch (err) {
-      toast.error('Not saved', err instanceof Error ? err.message : undefined);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const field = (key: keyof Supplier, label: string, props: Record<string, unknown> = {}) => (
-    <Field label={label}>
-      <Input value={String(s[key] ?? '')} onChange={(e) => setS({ ...s, [key]: e.target.value })} {...props} />
-    </Field>
-  );
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={s.id ? 'Edit supplier' : 'Add supplier'}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
-          <Button onClick={() => void save()} loading={busy} disabled={!s.name?.trim()}>
-            Save
-          </Button>
-        </>
-      }
-    >
-      <div className="grid gap-4 sm:grid-cols-2">
-        {field('name', 'Company name', { autoFocus: true })}
-        {field('termsDays', 'Days to pay', { inputMode: 'numeric' })}
-        {field('phone', 'Phone')}
-        {field('email', 'Email')}
-        <div className="sm:col-span-2">{field('address', 'Address')}</div>
-        {field('bankName', 'Their bank')}
-        {field('accountNumber', 'Account number', { inputMode: 'numeric' })}
-        <div className="sm:col-span-2">{field('accountName', 'Account name')}</div>
       </div>
     </Modal>
   );
