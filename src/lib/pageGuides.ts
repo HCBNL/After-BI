@@ -81,6 +81,12 @@ export const PAGE_GUIDES: Record<string, GuideSlide[]> = {
     { title: 'Paying', body: 'Finance opens a bill and records each payment, in full or in parts. Reminders call out bills due within three days or late.' },
     { title: 'Supplier statement', body: 'Every bill and payment for one supplier, with the balance we still owe. Print it to agree figures with them.' },
   ],
+  Suppliers: [
+    { title: 'Who we buy from', body: 'Each supplier keeps their logo, trading and registered names, CAC number, TIN, website, contacts, bank and payment terms. Tap one to see it all.' },
+    { title: 'What we owe them', body: 'Worked out from their bills: the total still owed, anything overdue and when the next one falls due.' },
+    { title: 'Change anything later', body: 'Open a supplier and tap Edit details. A supplier you stop buying from is set Inactive: kept for history, gone from new bills.' },
+    { title: 'Statement and bills', body: 'From a supplier, open their statement or record a new bill for them in one tap.' },
+  ],
   'For FounderBell': [
     { title: 'Download here, upload there', body: 'Pick the month (the one just closed is already picked), then download. In FounderBell, choose the file and import. Nothing to set.' },
     { title: 'Monthly sales', body: 'What each depot sold. In FounderBell: Operations, Sold from AfterBI.' },

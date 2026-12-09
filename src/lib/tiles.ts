@@ -571,6 +571,15 @@ const ACTIONS: AppAction[] = [
     group: 'Finance',
   },
   {
+    id: 'suppliers',
+    label: 'Suppliers',
+    description: 'Who we buy from: logo, CAC, website, contacts, bank, payment terms and what we owe each one.',
+    icon: Truck,
+    to: 'suppliers',
+    roles: ['super_admin', 'admin', 'finance_manager', 'operations_manager'],
+    group: 'Finance',
+  },
+  {
     id: 'reports',
     label: 'Reports',
     description: 'Sales, stock and debtors, as a spreadsheet, for whoever asked for it in Excel.',

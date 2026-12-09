@@ -1457,22 +1457,37 @@ export async function listSuppliers(): Promise<Supplier[]> {
 export async function saveSupplier(input: Omit<Supplier, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }): Promise<string> {
   const name = input.name.trim();
   if (!name) throw new Error('Give the supplier a name.');
+  const clean = (v?: string) => v?.trim() || null;
+  let website = clean(input.website);
+  if (website && !/^https?:\/\//i.test(website)) website = `https://${website}`;
   const data = {
     name,
-    phone: input.phone?.trim() || null,
-    email: input.email?.trim() || null,
-    address: input.address?.trim() || null,
+    contactName: clean(input.contactName),
+    registeredName: clean(input.registeredName),
+    cacNumber: clean(input.cacNumber)?.toUpperCase() ?? null,
+    tin: clean(input.tin),
+    website,
+    logoUrl: clean(input.logoUrl),
+    supplies: clean(input.supplies),
+    phone: clean(input.phone),
+    email: clean(input.email)?.toLowerCase() ?? null,
+    address: clean(input.address),
+    location: clean(input.location),
+    status: input.status === 'inactive' ? 'inactive' : 'active',
+    note: clean(input.note),
     termsDays: Math.max(0, Math.round(Number(input.termsDays) || 0)),
-    bankName: input.bankName?.trim() || null,
-    accountNumber: input.accountNumber?.trim() || null,
-    accountName: input.accountName?.trim() || null,
+    bankName: clean(input.bankName),
+    accountNumber: clean(input.accountNumber),
+    accountName: clean(input.accountName),
     updatedAt: serverTimestamp(),
   };
   if (input.id) {
     await updateDoc(doc(db, orgPath('suppliers'), input.id), data);
+    logAudit({ area: 'finance', action: 'supplier.updated', summary: `Supplier ${name} updated` });
     return input.id;
   }
   const ref = await addDoc(collection(db, orgPath('suppliers')), { ...data, createdAt: serverTimestamp() });
+  logAudit({ area: 'finance', action: 'supplier.added', summary: `Supplier ${name} added` });
   return ref.id;
 }
 

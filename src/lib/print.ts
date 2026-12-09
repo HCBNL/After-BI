@@ -37,6 +37,7 @@
  * the fallback for the one case the iframe cannot serve.
  */
 
+import { isPhone, phonePdf } from './phonePdf';
 import { applyCredits, kobo, listPriceOf, orderNet, summarise } from './pricing';
 import type { CreditNote, Distributor, Invoice, Order, OrderLine, OrgSettings, Payment } from '@/types';
 
@@ -138,6 +139,8 @@ export type PrintJob =
 
 const BASE_CSS = (brand: string) => `
   *{box-sizing:border-box;margin:0;padding:0}
+  /* No phone may enlarge the text on its own (Android font boosting): it pushed columns out of line. */
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   @page{size:A4;margin:12mm}
   body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;
        font-size:12px;color:#1a1d21;padding:16px 20px;
@@ -1025,6 +1028,22 @@ export function printHtml(title: string, html: string): void {
     document.title = pageTitle;
   };
   html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(fileName)}</title>`);
+
+  /*
+   * Phones never get the print dialog: they lay the page out their own way
+   * and the columns break. The app makes the PDF itself, identical to a
+   * laptop's. See lib/phonePdf.ts. If that ever fails, the dialog is the
+   * fallback.
+   */
+  if (isPhone()) {
+    void phonePdf(fileName, html).catch(() => printInFrame(fileName, html, restore));
+    return;
+  }
+  printInFrame(fileName, html, restore);
+}
+
+function printInFrame(fileName: string, html: string, restore: () => void): void {
+  const title = fileName;
 
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
