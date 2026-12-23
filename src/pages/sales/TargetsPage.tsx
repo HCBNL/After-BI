@@ -302,7 +302,7 @@ function TargetModal({
       ? distributors.map((d) => ({ id: d.id, name: d.company }))
       : ownerType === 'rep'
         ? (members ?? [])
-            .filter((m) => m.role === 'sales_rep' || m.role === 'staff')
+            .filter((m) => (m.role === 'sales_rep' || m.role === 'staff') && m.active !== false && !m.removed)
             .map((m) => ({ id: m.id, name: `${m.firstName} ${m.lastName}` }))
         : products.map((p) => ({ id: p.id, name: p.name }));
 

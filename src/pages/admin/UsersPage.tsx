@@ -8,10 +8,14 @@
  * trail that cannot name who did anything. `active: false` ends the session
  * immediately, `AuthContext` watches the profile live and signs them out
  * within a second of the flag flipping, and leaves the history whole.
+ *
+ * Someone who leaves for good is removed (`lib/offboard.ts`): suspended for
+ * good, off the lists, and their open work handed to a successor. Their
+ * records keep their name. Former staff lists them.
  */
 
 import { useMemo, useState } from 'react';
-import { UserPlus, Users } from 'lucide-react';
+import { UserMinus, UserPlus, Users } from 'lucide-react';
 import { setIdCardActive } from '@/lib/idCards';
 import { PageHeader } from '@/components/layout/PageHeader';
 import {
@@ -42,6 +46,7 @@ import { Checklist } from '@/components/Checklist';
 import { NIGERIAN_STATES } from '@/data/states';
 import { PORTAL_ROOT } from '@/lib/tiles';
 import { formatDate } from '@/lib/format';
+import { openCount, openWorkOf, removeMember, successorRole, type OpenWork } from '@/lib/offboard';
 import { ROLE_LABEL, ROLE_SHORT, ROLES, type Role, type UserProfile } from '@/types';
 
 /** Roles an administrator may assign. `owner` is the platform's, never a tenant's. */
@@ -59,6 +64,9 @@ export default function UsersPage() {
 
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<UserProfile | null>(null);
+  const [removing, setRemoving] = useState<UserProfile | null>(null);
+  /* People removed from the business: listed apart, read only. */
+  const [former, setFormer] = useState(false);
 
   const { data, loading, reload } = useAsync(() => listMembers(), [], { handleError: true });
 
@@ -66,13 +74,14 @@ export default function UsersPage() {
     const needle = search.trim().toLowerCase();
     return (data ?? []).filter(
       (member) =>
-        !needle ||
+        Boolean(member.removed) === former &&
+        (!needle ||
         fullName(member).toLowerCase().includes(needle) ||
         member.email.toLowerCase().includes(needle) ||
         (member.employeeCode ?? '').toLowerCase().includes(needle) ||
-        ROLE_LABEL[member.role].toLowerCase().includes(needle),
+        ROLE_LABEL[member.role].toLowerCase().includes(needle)),
     );
-  }, [data, search]);
+  }, [data, search, former]);
 
   const columns: Column<UserProfile>[] = [
     {
@@ -85,7 +94,9 @@ export default function UsersPage() {
           <div className="min-w-0">
             <p className="truncate text-body font-semibold text-primary">{fullName(row)}</p>
             <p className="truncate text-caption text-muted">
-              {row.employeeCode ? `${row.employeeCode} · ${row.email}` : row.email}
+              {row.removed
+                ? row.successorName ? `Work went to ${row.successorName}` : 'Removed'
+                : row.employeeCode ? `${row.employeeCode} · ${row.email}` : row.email}
             </p>
           </div>
         </div>
@@ -126,7 +137,7 @@ export default function UsersPage() {
     {
       key: 'status',
       header: '',
-      cell: (row) => (row.active === false ? <Badge tone="critical">Suspended</Badge> : null),
+      cell: (row) => (row.removed ? <Badge>Removed</Badge> : row.active === false ? <Badge tone="critical">Suspended</Badge> : null),
     },
   ];
 
@@ -141,17 +152,34 @@ export default function UsersPage() {
           </LinkButton>
         }
       >
-        <SearchInput value={search} onChange={setSearch} placeholder="Name, code, email or role…" className="max-w-sm" />
+        <div className="flex flex-wrap items-center gap-3">
+          <SearchInput value={search} onChange={setSearch} placeholder="Name, code, email or role…" className="max-w-sm" />
+          <Select value={former ? 'former' : 'current'} onChange={(e) => setFormer(e.target.value === 'former')} aria-label="Current or former staff" className="w-44">
+            <option value="current">Current staff</option>
+            <option value="former">Former staff</option>
+          </Select>
+        </div>
       </PageHeader>
 
       <DataTable
         rows={rows}
         columns={columns}
         getRowId={(row) => row.id}
-        onRowClick={setEditing}
+        onRowClick={(row) =>
+          row.removed
+            ? toast.info(
+                `${fullName(row)} was removed`,
+                [
+                  [row.removedAt && `On ${formatDate(row.removedAt)}`, row.removedByName && `by ${row.removedByName}`].filter(Boolean).join(' ') + '.',
+                  row.successorName && `Their work went to ${row.successorName}.`,
+                  'Their records keep their name.',
+                ].filter(Boolean).join(' '),
+              )
+            : setEditing(row)
+        }
         loading={loading}
         emptyIcon={<Users size={22} />}
-        emptyTitle={search ? 'Nobody matches that' : 'Just you so far'}
+        emptyTitle={search ? 'Nobody matches that' : former ? 'Nobody removed' : 'Just you so far'}
         emptyDescription="Add the rest of your team with Add person."
       />
 
@@ -163,6 +191,21 @@ export default function UsersPage() {
           reload();
           toast.success('Saved');
         }}
+        onRemove={(member) => {
+          setEditing(null);
+          setRemoving(member);
+        }}
+      />
+
+      <RemoveModal
+        member={removing}
+        people={data ?? []}
+        onClose={() => setRemoving(null)}
+        onRemoved={(member, to) => {
+          setRemoving(null);
+          reload();
+          toast.success(`${fullName(member)} removed`, to ? `Their open work is now with ${fullName(to)}. Their records keep their name.` : 'Their records keep their name.');
+        }}
       />
     </div>
   );
@@ -172,10 +215,12 @@ function MemberModal({
   member,
   onClose,
   onSaved,
+  onRemove,
 }: {
   member: UserProfile | null;
   onClose: () => void;
   onSaved: () => void;
+  onRemove: (member: UserProfile) => void;
 }) {
   const { user } = useAuth();
   const { distributors, warehouses } = useOrg();
@@ -306,6 +351,11 @@ function MemberModal({
       description={member.email}
       footer={
         <>
+          {!self && canTouch && (
+            <Button variant="ghost" className="mr-auto text-status-critical" icon={<UserMinus size={16} />} onClick={() => onRemove(member)} disabled={busy}>
+              Remove
+            </Button>
+          )}
           <Button variant="ghost" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
@@ -467,6 +517,121 @@ function MemberModal({
           </p>
         )}
       </fieldset>
+    </Modal>
+  );
+}
+
+/**
+ * Removes a person from the business: their open work goes to the successor
+ * chosen here, their records keep their name. Their email is typed back to
+ * confirm, as nothing here can be undone from the app.
+ */
+function RemoveModal({
+  member,
+  people,
+  onClose,
+  onRemoved,
+}: {
+  member: UserProfile | null;
+  people: UserProfile[];
+  onClose: () => void;
+  onRemoved: (member: UserProfile, to: UserProfile | null) => void;
+}) {
+  const { user } = useAuth();
+  const toast = useToast();
+  const [work, setWork] = useState<OpenWork | null>(null);
+  const [toId, setToId] = useState('');
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [seed, setSeed] = useState<string | undefined>(undefined);
+
+  if (member && member.id !== seed) {
+    setSeed(member.id);
+    setWork(null);
+    setToId('');
+    setTyped('');
+    openWorkOf(member).then(
+      (w) => setWork(w),
+      () => setWork({ leads: 0, accounts: 0, depots: 0, targets: 0 }),
+    );
+  }
+  if (!member || !user) return null;
+
+  const needed = work ? successorRole(work) : null;
+  const choices = people.filter((p) => p.id !== member.id && p.active !== false && !p.removed && p.role !== 'distributor' && p.role !== 'owner' && (!needed || p.role === needed));
+  const open = work ? openCount(work) : 0;
+  const to = choices.find((p) => p.id === toId) ?? null;
+  const ready = Boolean(work) && (open === 0 || Boolean(to)) && typed.trim().toLowerCase() === member.email.toLowerCase();
+
+  const run = async () => {
+    setBusy(true);
+    try {
+      await removeMember(member, to, user);
+      onRemoved(member, to);
+    } catch (err) {
+      toast.error('Not removed', err instanceof Error ? err.message : undefined);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const parts = work
+    ? [
+        work.leads && `${work.leads} ${work.leads === 1 ? 'lead' : 'leads'}`,
+        work.accounts && `${work.accounts} ${work.accounts === 1 ? 'account' : 'accounts'} they manage`,
+        work.depots && `${work.depots} ${work.depots === 1 ? 'depot' : 'depots'}`,
+        work.targets && `${work.targets} current ${work.targets === 1 ? 'target' : 'targets'}`,
+      ].filter(Boolean)
+    : [];
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Remove from the business"
+      description={member.email}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={() => void run()} loading={busy} disabled={!ready}>
+            Remove
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4 text-body text-secondary">
+        <p>
+          <strong className="text-primary">{fullName(member)}</strong> is signed out for good and leaves the lists of people. Everything
+          they did stays on record under their name.
+        </p>
+        {!work ? (
+          <p className="text-label text-muted">Checking their open work…</p>
+        ) : open > 0 ? (
+          <>
+            <div className="rounded-xl bg-[var(--surface-sunken)] px-4 py-3 text-label">
+              <p className="mb-1 font-semibold text-primary">Still open, moves to who you choose</p>
+              <p>{parts.join(' · ')}</p>
+            </div>
+            <Field label="Hand their work to" required hint={needed ? `Their ${needed === 'sales_rep' ? 'accounts go to another sales rep' : 'depots go to another warehouse manager'}.` : undefined}>
+              <Select value={toId} onChange={(e) => setToId(e.target.value)}>
+                <option value="">Choose…</option>
+                {choices.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {fullName(p)} ({ROLE_SHORT[p.role]})
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </>
+        ) : (
+          <p className="text-label text-muted">Nothing open to hand over.</p>
+        )}
+        <Field label={`Type ${member.email} to confirm`}>
+          <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
+        </Field>
+      </div>
     </Modal>
   );
 }

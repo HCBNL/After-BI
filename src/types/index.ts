@@ -187,6 +187,15 @@ export interface UserProfile {
 
   /** Set false to suspend. Checked on every profile read, not just at sign-in. */
   active?: boolean;
+  /**
+   * Removed from the business: switched off for good, kept so every record
+   * still names them. Their open work went to `successorId`.
+   */
+  removed?: boolean;
+  removedAt?: string;
+  removedByName?: string;
+  successorId?: string;
+  successorName?: string;
   createdAt?: string;
   lastSeenAt?: string;
 }
